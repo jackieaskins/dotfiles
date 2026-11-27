@@ -14,15 +14,6 @@ function M.handleDarkModeChange()
   end
 
   hs.execute('tmux source ~/.tmux.conf', true)
-
-  local claudeFlavor = useDarkMode and 'mocha' or 'latte'
-  local themeFilePath = home .. '/.claude/themes/catppuccin.json'
-  local flavorFilePath = string.format('%s/.claude/themes/catppuccin-%s.json', home, claudeFlavor)
-  local flavorFile = io.open(flavorFilePath, 'r')
-  if flavorFile then
-    flavorFile:close()
-    hs.execute(string.format('ln -sf %s %s', flavorFilePath, themeFilePath), true)
-  end
 end
 
 return M
