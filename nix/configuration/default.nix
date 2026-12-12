@@ -81,7 +81,7 @@
       "hammerspoon"
       "helium-browser"
       "karabiner-elements"
-      "kitty"
+      "kitty@nightly"
       "sf-symbols"
       "vscodium"
     ];

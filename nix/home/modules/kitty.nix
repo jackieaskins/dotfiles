@@ -39,6 +39,8 @@ let
           inactive_tab_font_style normal
           inactive_tab_foreground ${colors.surface1.hex}
           inactive_tab_background ${colors.base.hex}
+
+          active_border_color ${accent}
         '';
     };
 in

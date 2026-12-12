@@ -1,10 +1,7 @@
 import json
 import os
 import subprocess
-
-from functools import reduce
-from kitty.boss import Boss  # type: ignore
-from kittens.tui.handler import kitten_ui  # type: ignore
+import sys
 
 HOME_DIR = os.environ["HOME"]
 SESSION_DIR = f"{HOME_DIR}/.config/kitty/sessions/"
@@ -90,6 +87,9 @@ def get_fzf_choice(sessions):
         capture_output=True,
     ).stdout
 
+    if not choice.strip():
+        return None
+
     path = choice.split(" ", 1)[1].strip()
     return os.path.basename(path)
 
@@ -122,15 +122,25 @@ def get_active_session_names(ls_output):
     return active_session_names
 
 
-@kitten_ui(allow_remote_control=True)
-def main(_: list[str]) -> str:
+# Run with kitty's bundled python (`kitty +launch`), so `kitten` lives next to it.
+KITTEN = os.path.join(os.path.dirname(sys.executable), "kitten")
+
+
+def remote_control(*args: str) -> str:
+    return subprocess.run(
+        [KITTEN, "@", *args], text=True, capture_output=True, check=True
+    ).stdout
+
+
+def main() -> None:
     try:
-        cp = main.remote_control(["ls"], capture_output=True)  # type: ignore
-        output = json.loads(cp.stdout.decode())
+        output = json.loads(remote_control("ls"))
 
         active_session_names = get_active_session_names(output)
         sessions = get_sessions(active_session_names)
         choice = get_fzf_choice(sessions)
+        if choice is None:
+            return
 
         session = next(filter(lambda session: session["workspace"] == choice, sessions))
         session_file = (
@@ -140,17 +150,11 @@ def main(_: list[str]) -> str:
         )
 
         create_session_file(session, session_file)
-
-        return session_file
-    except:
-        print("Something went wrong")
-
-    return ""
+        remote_control("action", "goto_session", session_file)
+    except Exception as e:
+        print(f"Something went wrong: {e!r}")
+        input("Press Enter to close...")
 
 
-def handle_result(
-    _: list[str], session_file: str, target_window_id: int, boss: Boss
-) -> None:
-    w = boss.window_id_map.get(target_window_id)
-    if w and session_file != "":
-        boss.call_remote_control(w, ("action", "goto_session", session_file))
+if __name__ == "__main__":
+    main()
