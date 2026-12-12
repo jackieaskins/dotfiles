@@ -7,10 +7,11 @@
 
   homebrew.casks = [
     "discord"
+    "gimp"
     "iina"
     "keycastr"
     "logitune"
-    "logitech-g-hub"
+    "nordvpn"
     "virtualbuddy"
     "whatsapp"
   ];

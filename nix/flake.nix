@@ -130,7 +130,7 @@
         username = personalUsername;
         homeDirectory = personalHomeDirectory;
         modules = [ ./personal/configuration.nix ];
-        customLoginItems = [ ];
+        customLoginItems = [ "/Applications/NordVPN.app" ];
       };
 
       homeConfigurations.jackie = mkHomeConfig {

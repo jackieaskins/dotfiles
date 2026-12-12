@@ -1,6 +1,6 @@
-{ ... }:
-{
-  programs.opencode = {
-    enable = true;
-  };
+{ pkgs, ... }: {
+  home.packages = [
+    pkgs.nodejs
+    pkgs.pnpm
+  ];
 }

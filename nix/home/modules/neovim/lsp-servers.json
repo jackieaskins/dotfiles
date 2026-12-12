@@ -2,11 +2,9 @@
   "bashls": { "pkgs": ["bash-language-server"] },
   "biome": {},
   "clangd": { "pkgs": ["libclang"] },
-  "css_variables": {
-    "display": "css-vars",
-    "pkgs": ["css-variables-language-server"]
-  },
+  "css_variables": { "display": "css-vars" },
   "cssls": { "pkgs": ["vscode-langservers-extracted"] },
+  "cssmodules_ls": { "display": "css-modules" },
   "emmet_language_server": {
     "display": "emmet-ls",
     "pkgs": ["emmet-language-server"]

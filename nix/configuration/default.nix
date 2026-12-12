@@ -82,7 +82,6 @@
       "claude-code"
       "firefox"
       "hammerspoon"
-      "helium-browser"
       "karabiner-elements"
       "kitty@nightly"
       "sf-symbols"

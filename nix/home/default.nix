@@ -39,10 +39,10 @@ in
     packages = [
       pkgs.awscli2
       pkgs.fd
+      pkgs.gh
       pkgs.gnumake
       pkgs.imagemagick
       pkgs.jq
-      pkgs.nodejs
       pkgs.ripgrep
       pkgs.sesh
       pkgs.tree
