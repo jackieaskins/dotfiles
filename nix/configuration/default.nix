@@ -22,6 +22,9 @@
       };
 
       loginwindow.GuestEnabled = false;
+
+      # Ctrl+Cmd drag to move a window from anywhere on it
+      NSGlobalDomain.NSWindowShouldDragOnGesture = true;
     };
 
     keyboard = {

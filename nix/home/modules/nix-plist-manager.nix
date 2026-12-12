@@ -31,6 +31,8 @@
             };
 
             missionControl = {
+              automaticallyRearrangeSpacesBasedOnMostRecentUse = false;
+              whenSwitchingToAnApplicationSwitchToAspaceWithOpenWindowsForTheApplication = true;
               groupWindowsByApplication = true;
               shortcuts = {
                 applicationWindows = "-";
