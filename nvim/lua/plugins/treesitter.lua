@@ -35,6 +35,7 @@ return {
         'json5',
         'jsx',
         'kitty',
+        'kotlin',
         'lua',
         'luadoc',
         'luap',
