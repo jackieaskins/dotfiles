@@ -1,0 +1,7 @@
+{
+  // Build-only config: compiles to compiled/ without tests.
+  // tsconfig.json stays the full project for check-types and ESLint.
+  "extends": "./tsconfig.json",
+  // `exclude` replaces the base list, so repeat its entries
+  "exclude": ["node_modules", "compiled", "src/**/*.test.ts"]
+}

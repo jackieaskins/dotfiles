@@ -1,0 +1,10 @@
+new_tab editor
+cd ~/dotfiles/hammerspoon2
+launch
+
+new_tab watch
+cd ~/dotfiles/hammerspoon2
+launch --hold npm run watch
+
+focus_tab 0
+focus_os_window

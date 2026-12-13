@@ -1,0 +1,1071 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "definitions": {
+    "BackendConfig": {
+      "description": "Where spaces come from. `\"native\"` uses macOS's Spaces, which needs \"Displays have separate Spaces\" on. `\"virtual\"` keeps one desktop per display and makes its spaces by parking hidden windows off-screen. `\"auto\"` uses native Spaces when it can, and virtual ones otherwise.",
+      "enum": ["auto", "native", "virtual"],
+      "type": "string"
+    },
+    "DisplayMatch": {
+      "additionalProperties": false,
+      "description": "How a display alias finds its display. v1 matches by UUID only.",
+      "properties": {
+        "uuid": {
+          "type": "string"
+        }
+      },
+      "required": ["uuid"],
+      "type": "object"
+    },
+    "Gaps": {
+      "additionalProperties": false,
+      "properties": {
+        "inner": {
+          "description": "Space between neighboring windows.",
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": ["inner"],
+      "type": "object"
+    },
+    "GridLayoutJson": {
+      "additionalProperties": false,
+      "description": "Rows of cells filled in list order.",
+      "properties": {
+        "columns": {
+          "description": "Defaults to ⌈√n⌉ for n windows.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "layout": {
+          "const": "grid",
+          "type": "string"
+        }
+      },
+      "required": ["layout"],
+      "type": "object"
+    },
+    "HyperModifier": {
+      "const": "hyper",
+      "description": "Shorthand for ⌃⌥⇧⌘: ctrl, alt, shift and cmd.",
+      "type": "string"
+    },
+    "KeyModifier": {
+      "description": "A modifier key, as `hs.hotkey` names it.",
+      "enum": [
+        "cmd",
+        "command",
+        "⌘",
+        "shift",
+        "⇧",
+        "alt",
+        "option",
+        "⌥",
+        "ctrl",
+        "control",
+        "⌃"
+      ],
+      "type": "string"
+    },
+    "KeybindJson": {
+      "additionalProperties": false,
+      "description": "A hotkey.",
+      "properties": {
+        "key": {
+          "description": "A key name or character, such as `\"a\"`, `\"return\"` or `\"f1\"`.",
+          "type": "string"
+        },
+        "mods": {
+          "items": {
+            "$ref": "#/definitions/ModifierJson"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["mods", "key"],
+      "type": "object"
+    },
+    "KeybindsJson": {
+      "additionalProperties": false,
+      "description": "Commands left out keep their default key; `false` unbinds one.",
+      "properties": {
+        "flip-main": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "flip-orientation": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "float-toggle": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "focus-down": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "focus-left": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "focus-right": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "focus-up": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "go-to-space-1": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "go-to-space-2": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "go-to-space-3": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "go-to-space-4": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "go-to-space-5": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "go-to-space-6": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "go-to-space-7": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "go-to-space-8": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "go-to-space-9": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "grow": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "layout-next": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "layout-previous": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "main-count-down": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "main-count-up": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "move-to-space-1": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "move-to-space-2": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "move-to-space-3": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "move-to-space-4": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "move-to-space-5": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "move-to-space-6": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "move-to-space-7": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "move-to-space-8": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "move-to-space-9": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "promote": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "reset-profile": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "reset-sizes": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "reset-space": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "restore-all": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "shrink": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "stack-toggle": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "swap-down": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "swap-left": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "swap-right": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "swap-up": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/KeybindJson"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "LayoutJson": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/LayoutKind"
+        },
+        {
+          "$ref": "#/definitions/StackLayoutJson"
+        },
+        {
+          "$ref": "#/definitions/GridLayoutJson"
+        },
+        {
+          "$ref": "#/definitions/MainStackLayoutJson"
+        }
+      ],
+      "description": "A layout and its initial params; params left out take their defaults. A layout's name alone takes all the defaults."
+    },
+    "LayoutKind": {
+      "enum": ["stack", "grid", "main-stack"],
+      "type": "string"
+    },
+    "MainPosition": {
+      "enum": ["start", "end"],
+      "type": "string"
+    },
+    "MainStackLayoutJson": {
+      "additionalProperties": false,
+      "description": "The first `mainCount` windows share the main area, which takes `ratio` of the main axis. The rest are stacked in the side area.",
+      "properties": {
+        "layout": {
+          "const": "main-stack",
+          "type": "string"
+        },
+        "mainCount": {
+          "description": "Windows in the main area; at least 1.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "mainPosition": {
+          "$ref": "#/definitions/MainPosition",
+          "description": "Where the main area is: the start is the left or top, by orientation."
+        },
+        "orientation": {
+          "$ref": "#/definitions/Orientation",
+          "description": "Horizontal puts the areas side by side, vertical one above the other."
+        },
+        "ratio": {
+          "description": "The main area's share of the main axis.",
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": ["layout"],
+      "type": "object"
+    },
+    "MehModifier": {
+      "const": "meh",
+      "description": "Shorthand for ⌃⌥⇧: ctrl, alt and shift.",
+      "type": "string"
+    },
+    "ModifierJson": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/MehModifier"
+        },
+        {
+          "$ref": "#/definitions/HyperModifier"
+        },
+        {
+          "$ref": "#/definitions/KeyModifier"
+        }
+      ]
+    },
+    "Orientation": {
+      "enum": ["horizontal", "vertical"],
+      "type": "string"
+    },
+    "Padding": {
+      "additionalProperties": false,
+      "description": "Space kept clear inside each edge of a screen.",
+      "properties": {
+        "bottom": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "left": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "right": {
+          "minimum": 0,
+          "type": "number"
+        },
+        "top": {
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": ["top", "right", "bottom", "left"],
+      "type": "object"
+    },
+    "ProfileJson": {
+      "additionalProperties": false,
+      "properties": {
+        "defaultLayout": {
+          "$ref": "#/definitions/LayoutJson",
+          "description": "Layout for spaces with no config entry."
+        },
+        "gaps": {
+          "$ref": "#/definitions/Gaps"
+        },
+        "name": {
+          "type": "string"
+        },
+        "padding": {
+          "$ref": "#/definitions/Padding"
+        },
+        "screens": {
+          "additionalProperties": {
+            "$ref": "#/definitions/ScreenJson"
+          },
+          "description": "Keyed by display alias, from the top-level `displays`. The profile's display set is these keys.",
+          "type": "object"
+        },
+        "stack": {
+          "$ref": "#/definitions/StackSettings"
+        }
+      },
+      "required": ["name", "screens"],
+      "type": "object"
+    },
+    "Rect": {
+      "additionalProperties": false,
+      "description": "A rectangle in screen points. Field names match `HSRect`.",
+      "properties": {
+        "h": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": ["x", "y", "w", "h"],
+      "type": "object"
+    },
+    "RegexJson": {
+      "additionalProperties": false,
+      "description": "A regular expression, matched anywhere in the title.",
+      "properties": {
+        "flags": {
+          "description": "Any of `i` (ignore case), `m` (multiline), `s` (`.` matches newlines) and `u` (unicode).",
+          "pattern": "^[imsu]*$",
+          "type": "string"
+        },
+        "regex": {
+          "description": "The pattern, as `new RegExp()` takes it.",
+          "type": "string"
+        }
+      },
+      "required": ["regex"],
+      "type": "object"
+    },
+    "ScreenJson": {
+      "additionalProperties": false,
+      "properties": {
+        "defaultLayout": {
+          "$ref": "#/definitions/LayoutJson",
+          "description": "Layout for spaces with no config entry."
+        },
+        "gaps": {
+          "$ref": "#/definitions/Gaps"
+        },
+        "padding": {
+          "$ref": "#/definitions/Padding"
+        },
+        "spaces": {
+          "description": "Space N is the Nth entry.",
+          "items": {
+            "$ref": "#/definitions/SpaceJson"
+          },
+          "type": "array"
+        },
+        "stack": {
+          "$ref": "#/definitions/StackSettings"
+        }
+      },
+      "required": ["spaces"],
+      "type": "object"
+    },
+    "SpaceJson": {
+      "additionalProperties": false,
+      "description": "A space's initial layout and its claims, in rank order.",
+      "properties": {
+        "layout": {
+          "$ref": "#/definitions/LayoutJson"
+        },
+        "windows": {
+          "description": "Standing claims: matching windows, now or later, go to this space. Window aliases or matchers; the first claim to match a window wins.",
+          "items": {
+            "$ref": "#/definitions/WindowRefJson"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["layout"],
+      "type": "object"
+    },
+    "StackLayoutJson": {
+      "additionalProperties": false,
+      "description": "Every window in one accordion along `orientation`.",
+      "properties": {
+        "layout": {
+          "const": "stack",
+          "type": "string"
+        },
+        "orientation": {
+          "$ref": "#/definitions/Orientation"
+        }
+      },
+      "required": ["layout"],
+      "type": "object"
+    },
+    "StackSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "peek": {
+          "description": "Width of the strip each covered window of a stack shows.",
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": ["peek"],
+      "type": "object"
+    },
+    "TitlePatternJson": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/definitions/RegexJson"
+        }
+      ],
+      "description": "A string is an exact match; `{ \"regex\": … }` matches partially."
+    },
+    "WindowAliasJson": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/WindowMatcherJson"
+        },
+        {
+          "items": {
+            "$ref": "#/definitions/WindowRefJson"
+          },
+          "type": "array"
+        }
+      ],
+      "description": "What a window alias stands for: a matcher, or a list of matchers and other aliases, expanded in order."
+    },
+    "WindowFilterConditions<TitlePatternJson>": {
+      "additionalProperties": false,
+      "description": "Conditions of an `hs.windowfilter` rule; all present ones must hold.",
+      "properties": {
+        "activeApplication": {
+          "type": "boolean"
+        },
+        "allowRegions": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Rect"
+            },
+            {
+              "items": {
+                "$ref": "#/definitions/Rect"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "allowRoles": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "description": "Window subroles, or `\"*\"` for any."
+        },
+        "allowScreens": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "description": "Screen names or UUIDs."
+        },
+        "allowTitles": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/TitlePatternJson"
+            },
+            {
+              "items": {
+                "$ref": "#/definitions/TitlePatternJson"
+              },
+              "type": "array"
+            }
+          ],
+          "description": "Minimum title length, or titles to allow."
+        },
+        "currentSpace": {
+          "type": "boolean"
+        },
+        "focused": {
+          "type": "boolean"
+        },
+        "fullscreen": {
+          "type": "boolean"
+        },
+        "hasTitlebar": {
+          "type": "boolean"
+        },
+        "rejectRegions": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Rect"
+            },
+            {
+              "items": {
+                "$ref": "#/definitions/Rect"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "rejectScreens": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "rejectTitles": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/TitlePatternJson"
+            },
+            {
+              "items": {
+                "$ref": "#/definitions/TitlePatternJson"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "WindowFilterRule<TitlePatternJson>": {
+      "anyOf": [
+        {
+          "const": false,
+          "type": "boolean"
+        },
+        {
+          "$ref": "#/definitions/WindowFilterConditions%3CTitlePatternJson%3E"
+        }
+      ],
+      "description": "`false` = no windows, `{}` = all of them. `hs.windowfilter` also takes `true`, but that means visible windows only, so minimizing a window would make the filter reject it and the TWM lose its place."
+    },
+    "WindowFilterRules<TitlePatternJson>": {
+      "additionalProperties": false,
+      "description": "Rules for `hs.windowfilter.create()`. A missing `default` is `{}`.",
+      "properties": {
+        "apps": {
+          "additionalProperties": {
+            "$ref": "#/definitions/WindowFilterRule%3CTitlePatternJson%3E"
+          },
+          "description": "Keyed by bundle ID or app name.",
+          "type": "object"
+        },
+        "default": {
+          "$ref": "#/definitions/WindowFilterRule%3CTitlePatternJson%3E"
+        },
+        "override": {
+          "$ref": "#/definitions/WindowFilterRule%3CTitlePatternJson%3E"
+        }
+      },
+      "type": "object"
+    },
+    "WindowMatcherJson": {
+      "additionalProperties": false,
+      "description": "Matches a window. `app` is a bundle ID, falling back to the app name when the bundle ID is `null`.",
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "title": {
+          "$ref": "#/definitions/TitlePatternJson"
+        }
+      },
+      "required": ["app"],
+      "type": "object"
+    },
+    "WindowRefJson": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/definitions/WindowMatcherJson"
+        }
+      ],
+      "description": "A window alias from the top-level `windows`, or a matcher."
+    }
+  },
+  "description": "The TWM's config, `twm.jsonc`.",
+  "properties": {
+    "$schema": {
+      "description": "The JSON Schema this file follows, for the editor.",
+      "type": "string"
+    },
+    "backend": {
+      "$ref": "#/definitions/BackendConfig",
+      "description": "Where spaces come from. `\"native\"` uses macOS's Spaces, which needs \"Displays have separate Spaces\" on. `\"virtual\"` keeps one desktop per display and makes its spaces by parking hidden windows off-screen. `\"auto\"`, the default, uses native Spaces when it can, and virtual ones otherwise."
+    },
+    "defaultLayout": {
+      "$ref": "#/definitions/LayoutJson",
+      "description": "Layout for spaces with no config entry."
+    },
+    "displays": {
+      "additionalProperties": {
+        "$ref": "#/definitions/DisplayMatch"
+      },
+      "description": "Display aliases, defined once and shared by every profile. Read UUIDs in the console with `hs.screen.all().map(s => [s.name, s.uuid])`.",
+      "type": "object"
+    },
+    "floatByDefault": {
+      "description": "Windows that float instead of tiling. Window aliases or matchers.",
+      "items": {
+        "$ref": "#/definitions/WindowRefJson"
+      },
+      "type": "array"
+    },
+    "gaps": {
+      "$ref": "#/definitions/Gaps"
+    },
+    "keybinds": {
+      "$ref": "#/definitions/KeybindsJson",
+      "description": "Changes to the default keybinds."
+    },
+    "layoutCycle": {
+      "description": "Order of the cycle-layout command.",
+      "items": {
+        "$ref": "#/definitions/LayoutKind"
+      },
+      "type": "array"
+    },
+    "padding": {
+      "$ref": "#/definitions/Padding"
+    },
+    "profiles": {
+      "items": {
+        "$ref": "#/definitions/ProfileJson"
+      },
+      "type": "array"
+    },
+    "stack": {
+      "$ref": "#/definitions/StackSettings"
+    },
+    "switchDesktopMods": {
+      "description": "The modifiers of macOS's \"Switch to Desktop N\" shortcuts, in System Settings → Keyboard → Keyboard Shortcuts → Mission Control. The native backend presses them with a digit to switch desktops, which leaves ⌃ N to the TWM. Defaults to ⌃⌥⌘, which never types a character.",
+      "items": {
+        "$ref": "#/definitions/ModifierJson"
+      },
+      "type": "array"
+    },
+    "windowFilter": {
+      "$ref": "#/definitions/WindowFilterRules%3CTitlePatternJson%3E",
+      "description": "`hs.windowfilter` rules: rejected windows are never managed."
+    },
+    "windows": {
+      "additionalProperties": {
+        "$ref": "#/definitions/WindowAliasJson"
+      },
+      "description": "Window aliases, usable wherever a matcher goes.",
+      "type": "object"
+    }
+  },
+  "required": ["displays", "profiles"],
+  "type": "object",
+  "allowComments": true,
+  "allowTrailingCommas": true
+}

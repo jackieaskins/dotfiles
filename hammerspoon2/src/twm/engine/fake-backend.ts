@@ -1,0 +1,141 @@
+// An in-memory space backend, for tests.
+
+import type { ScreenInfo, SpaceBackend, SpaceRef } from "./backend";
+
+/** A screen whose desktops are numbered when it's read. */
+export interface FakeScreen extends Omit<ScreenInfo, "desktops"> {
+  desktops: SpaceRef[];
+}
+
+interface PendingMove {
+  id: number;
+  to: SpaceRef;
+  resolve: () => void;
+  reject: (reason: Error) => void;
+}
+
+export class FakeBackend implements SpaceBackend {
+  /** The connected screens. Tests can change them, as the user would. */
+  connected: FakeScreen[] = [];
+  focusedRef: SpaceRef | null = null;
+  /** Every call to `moveWindow`, oldest first. */
+  moves: { id: number; to: SpaceRef }[] = [];
+  /** Every call to `activate`, oldest first. */
+  activations: SpaceRef[] = [];
+  /** If set, `ensureSpaces` fails with it. */
+  ensureError: Error | null = null;
+  private readonly windows = new Map<number, SpaceRef[]>();
+  private pending: PendingMove[] = [];
+
+  /**
+   * Connects a screen, showing its first desktop unless `screen` says not. Its
+   * full frame is its frame unless `screen` says not.
+   */
+  addScreen(
+    uuid: string,
+    desktops: SpaceRef[],
+    screen: Partial<FakeScreen> = {},
+  ): void {
+    const frame = screen.frame ?? { x: 0, y: 0, w: 1000, h: 800 };
+    this.connected.push({
+      uuid,
+      name: `${uuid} display`,
+      frame,
+      fullFrame: frame,
+      desktops,
+      showing: desktops.at(0) ?? null,
+      ...screen,
+    });
+  }
+
+  /** Puts a window on these desktops, as macOS or the user would. */
+  putWindow(id: number, ...refs: SpaceRef[]): void {
+    this.windows.set(id, refs);
+  }
+
+  /** Completes a window's oldest unfinished move. It fails if it has to. */
+  finishMove(id: number): void {
+    const move = this.takeMove(id);
+    if (!this.windows.has(id)) {
+      move.reject(new Error(`No window ${String(id)}`));
+    } else if (!this.connected.some((s) => s.desktops.includes(move.to))) {
+      move.reject(new Error(`No space ${move.to}`));
+    } else {
+      this.windows.set(id, [move.to]);
+      move.resolve();
+    }
+  }
+
+  /** Fails a window's oldest unfinished move, leaving it where it was. */
+  failMove(id: number): void {
+    this.takeMove(id).reject(new Error("Move failed"));
+  }
+
+  /** Closes a window. Its unfinished moves stay unfinished. */
+  removeWindow(id: number): void {
+    this.windows.delete(id);
+  }
+
+  screens(): ScreenInfo[] {
+    let number = 0;
+    return this.connected.map(
+      ({ uuid, name, frame, fullFrame, desktops, showing }) => ({
+        uuid,
+        name,
+        frame: { ...frame },
+        fullFrame: { ...fullFrame },
+        desktops: desktops.map((ref) => ({ ref, number: ++number })),
+        showing,
+      }),
+    );
+  }
+
+  focusedSpace(): SpaceRef | null {
+    return this.focusedRef;
+  }
+
+  desktopsOfWindow(id: number): SpaceRef[] {
+    return [...(this.windows.get(id) ?? [])];
+  }
+
+  /** New desktops' refs are the screen's UUID and their position, from 1. */
+  ensureSpaces(screenUuid: string, count: number): Promise<void> {
+    const screen = this.connected.find(({ uuid }) => uuid === screenUuid);
+    if (!screen) return Promise.reject(new Error(`No screen ${screenUuid}`));
+    if (this.ensureError) return Promise.reject(this.ensureError);
+
+    const { desktops } = screen;
+    while (desktops.length < count) {
+      desktops.push(`${screenUuid}-${String(desktops.length + 1)}`);
+    }
+    return Promise.resolve();
+  }
+
+  /** The window stays where it is until `finishMove` or `failMove`. */
+  moveWindow(id: number, to: SpaceRef): Promise<void> {
+    this.moves.push({ id, to });
+    return new Promise((resolve, reject) => {
+      this.pending.push({ id, to, resolve, reject });
+    });
+  }
+
+  /** Shows the desktop straight away, as if the switch had landed. */
+  activate(ref: SpaceRef): void {
+    this.activations.push(ref);
+    const screen = this.connected.find(({ desktops }) =>
+      desktops.includes(ref),
+    );
+    if (screen) screen.showing = ref;
+  }
+
+  canPlaceWindowsOn(): boolean {
+    return true;
+  }
+
+  private takeMove(id: number): PendingMove {
+    const move = this.pending.find((pending) => pending.id === id);
+    if (!move) throw new Error(`Window ${String(id)} isn't moving`);
+    this.pending = this.pending.filter((pending) => pending !== move);
+    return move;
+  }
+}

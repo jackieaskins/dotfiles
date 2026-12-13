@@ -36,7 +36,7 @@
       let
         loginItems = [
           "/Applications/Firefox.app"
-          "/Applications/Hammerspoon.app"
+          "/Applications/Hammerspoon 2.app"
           "/Applications/Rocket.app"
           "/Applications/kitty.app"
           "/Applications/Vorssaint.app"
@@ -78,10 +78,11 @@
       upgrade = true;
     };
 
+    brews = [ "node" ];
+
     casks = [
       "claude-code"
       "firefox"
-      "hammerspoon"
       "karabiner-elements"
       "kitty@nightly"
       "sf-symbols"
@@ -95,6 +96,7 @@
   };
 
   imports = [
+    ./hammerspoon2.nix
     ./nix-plist-manager.nix
     ./rocket.nix
     ./vorssaint.nix

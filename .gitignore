@@ -14,6 +14,7 @@ kitty/light-theme.auto.conf
 kitty/no-preference-theme.auto.conf
 kitty/sessions/*
 !kitty/sessions/dotfiles.kitty-session
+!kitty/sessions/hammerspoon2.kitty-session
 
 # Neovim
 nvim/lazy-lock.json

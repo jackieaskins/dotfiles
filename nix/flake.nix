@@ -140,12 +140,30 @@
         modules = [ ./personal/home.nix ];
       };
 
+      # https://devenv.sh/reference/options/#git-hooks
       checks.${system}.pre-commit-check = inputs.git-hooks.lib.${system}.run {
         src = ./.;
         hooks = {
           commitizen.enable = true;
+
           nixfmt.enable = true;
+
           stylua.enable = true;
+
+          eslint = {
+            enable = true;
+            settings = {
+              binPath = "./hammerspoon2/node_modules/.bin/eslint";
+              extensions = ".ts";
+            };
+          };
+
+          prettier = {
+            enable = true;
+            settings = {
+              binPath = "./hammerspoon2/node_modules/.bin/prettier";
+            };
+          };
         };
       };
 

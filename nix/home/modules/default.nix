@@ -11,7 +11,7 @@
     ./eza.nix
     ./fzf.nix
     ./git.nix
-    ./hammerspoon.nix
+    ./hammerspoon2.nix
     ./jankyborders.nix
     ./karabiner.nix
     ./kitty.nix

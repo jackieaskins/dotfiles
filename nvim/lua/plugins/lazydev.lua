@@ -4,24 +4,11 @@ return {
   ft = 'lua',
   config = function()
     require('lazydev').setup({
-      enabled = function(root_dir)
-        if vim.g.lazydev_enabled ~= nil then
-          return vim.g.lazydev_enabled
-        end
-
-        return not vim.tbl_contains(
-          vim.tbl_map(function(path)
-            return vim.fn.expand(path)
-          end, { '~/dotfiles/hammerspoon' }),
-          root_dir
-        )
-      end,
       library = {
-        'lazy.nvim',
         'catppuccin',
-        'nvim-lspconfig',
+        'lazy.nvim',
         'mini.icons',
-        'mini.files',
+        'nvim-lspconfig',
         'snacks.nvim',
       },
     })

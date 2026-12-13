@@ -1,6 +1,6 @@
 # My Dotfiles
 
-My dotfiles for Hammerspoon, Karabiner, Kitty, Neovim, Nix, QMK, Tmux, and Zsh.
+My dotfiles for Hammerspoon 2, Karabiner, Kitty, Neovim, Nix, QMK, Tmux, and Zsh.
 
 ## Installation
 
@@ -25,7 +25,7 @@ My dotfiles for Hammerspoon, Karabiner, Kitty, Neovim, Nix, QMK, Tmux, and Zsh.
 1. Add custom configuration files to `~/dotfiles_custom` and add to git:
 
    - `nvim.lua`
-   - `hammerspoon.lua`
+   - `hammerspoon2/twm.jsonc`
 
 1. Clone this repo:
 

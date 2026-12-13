@@ -1,0 +1,30 @@
+{
+  "name": "hammerspoon2",
+  "type": "module",
+  "version": "0.0.0",
+  "main": "init.js",
+  "scripts": {
+    "clean": "rm -rf compiled",
+    "build": "rm -rf compiled && tsc -p tsconfig.build.json",
+    "watch": "tsc -p tsconfig.build.json --watch",
+    "check-types": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "gen-schema": "ts-json-schema-generator --path src/twm/config/json.ts --type TwmJson --tsconfig tsconfig.json --no-type-check --no-top-ref --out twm.schema.json && node scripts/schema-jsonc.mjs && prettier --write twm.schema.json"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^6.0.1",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-simple-import-sort": "^14.0.0",
+    "prettier": "^3.10.1",
+    "ts-json-schema-generator": "^2.10.0",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}
