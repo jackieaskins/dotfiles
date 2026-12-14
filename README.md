@@ -26,6 +26,7 @@ My dotfiles for Hammerspoon 2, Karabiner, Kitty, Neovim, Nix, QMK, Tmux, and Zsh
 
    - `nvim.lua`
    - `hammerspoon2/twm.jsonc`
+   - `zsh/custom.zsh`
 
 1. Clone this repo:
 

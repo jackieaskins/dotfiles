@@ -2,6 +2,8 @@
 {
   catppuccin.zsh-syntax-highlighting.enable = false;
 
+  home.file."dotfiles/zsh/custom.zsh".source = config.lib.custom.mkCustomSymlink "zsh/custom.zsh";
+
   home.packages = [
     pkgs.vivid
   ];
