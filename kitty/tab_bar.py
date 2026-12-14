@@ -14,18 +14,26 @@ from kitty.tab_bar import (
 from kitty.utils import color_as_int  # type: ignore
 
 
-opts = get_options()
-
-
 def get_color(opt):
     return as_rgb(color_as_int(opt))
 
 
 class Colors:
-    pink = get_color(opts.color5)
-    base = get_color(opts.background)
-    green = get_color(opts.color2)
-    mauve = get_color(opts.mark2_background)
+    @property
+    def pink(self):
+        return get_color(get_options().color5)
+
+    @property
+    def base(self):
+        return get_color(get_options().background)
+
+    @property
+    def green(self):
+        return get_color(get_options().color2)
+
+    @property
+    def mauve(self):
+        return get_color(get_options().mark2_background)
 
 
 colors = Colors()

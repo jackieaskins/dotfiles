@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -19,7 +20,11 @@ def get_sessions(active_session_names):
     inactive_sessions = []
 
     directories = (
-        subprocess.run(["zoxide", "query", "--list"], text=True, capture_output=True)
+        subprocess.run(
+            ["zoxide", "query", "--list"],
+            text=True,
+            capture_output=True,
+        )
         .stdout.strip()
         .splitlines()
     )
@@ -73,7 +78,7 @@ def get_fzf_input(sessions):
 
 
 def get_fzf_choice(sessions):
-    choice = subprocess.run(
+    result = subprocess.run(
         [
             "fzf",
             "--no-multi",
@@ -85,8 +90,12 @@ def get_fzf_choice(sessions):
         input=get_fzf_input(sessions),
         text=True,
         capture_output=True,
-    ).stdout
+    )
+    # 1 = no match, 130 = cancelled; anything else is a real error.
+    if result.returncode not in (0, 1, 130):
+        raise RuntimeError(f"fzf exited {result.returncode}: {result.stderr.strip()}")
 
+    choice = result.stdout
     if not choice.strip():
         return None
 
@@ -132,8 +141,33 @@ def remote_control(*args: str) -> str:
     ).stdout
 
 
+SHELL_ENV_VARS = ("PATH", "FZF_DEFAULT_OPTS", "FZF_DEFAULT_OPTS_FILE")
+
+
+def load_shell_env() -> None:
+    """Kitty drops `env read_from_shell=...` vars after a config reload.
+    Restore them from zsh so every subprocess call works without `env=`."""
+    if shutil.which("zoxide") and shutil.which("fzf"):
+        return
+
+    output = subprocess.run(
+        ["zsh", "-l", "-i", "-c", "env -0"],
+        capture_output=True,
+        stdin=subprocess.DEVNULL,
+        # Detach from the tty: an interactive shell would otherwise take over
+        # the terminal's foreground process group, breaking fzf afterwards.
+        start_new_session=True,
+    ).stdout.decode(errors="replace")
+
+    for entry in output.split("\0"):
+        key, sep, value = entry.partition("=")
+        if sep and key in SHELL_ENV_VARS:
+            os.environ[key] = value
+
+
 def main() -> None:
     try:
+        load_shell_env()
         output = json.loads(remote_control("ls"))
 
         active_session_names = get_active_session_names(output)
