@@ -1,6 +1,30 @@
 #!/bin/bash
 
 #--------------------------------------------------------------------#
+#                              Options                               #
+#--------------------------------------------------------------------#
+NIX_SOURCE_DIR=$HOME/dotfiles/nix
+
+usage() {
+  echo "Usage: $0 [-c]"
+  echo "  -c  Symlink ~/dotfiles_custom/nix instead of ~/dotfiles/nix"
+  echo "  -h  Show this help"
+}
+
+while getopts ":ch" opt; do
+  case $opt in
+    c) NIX_SOURCE_DIR=$HOME/dotfiles_custom/nix ;;
+    h) usage; exit 0 ;;
+    *) usage; exit 1 ;;
+  esac
+done
+
+if [[ ! -d "$NIX_SOURCE_DIR" ]]; then
+  echo "$NIX_SOURCE_DIR does not exist."
+  exit 1
+fi
+
+#--------------------------------------------------------------------#
 #                             Nix Config                             #
 #--------------------------------------------------------------------#
 configure_nix() {
@@ -27,7 +51,7 @@ activate_nix_darwin() {
       echo "$nix_darwin_dir already exists. Not creating symlink."
     else
       echo "Creating $nix_darwin_dir symlink..."
-      sudo ln -s ~/dotfiles/nix /etc/nix-darwin
+      sudo ln -s "$NIX_SOURCE_DIR" "$nix_darwin_dir"
     fi
 
     echo "Activating nix-darwin..."
@@ -45,7 +69,7 @@ activate_home_manager() {
     echo "$home_manager_dir already exists. Not creating symlink."
   else
     echo "Creating $home_manager_dir symlink..."
-    ln -s ~/dotfiles/nix "$home_manager_dir"
+    ln -s "$NIX_SOURCE_DIR" "$home_manager_dir"
   fi
 
   echo "Activating home-manager..."
