@@ -15,7 +15,11 @@ const config = defineConfig({
   gaps: { inner: 0 },
   padding: { top: 0, right: 0, bottom: 0, left: 0 },
   stack: { peek: 32 },
-  floatByDefault: [{ app: "floaty" }],
+  floatByDefault: [
+    { app: "floaty" },
+    { app: "elsewhere", title: "Floating" },
+    { app: "wide", title: "Floating" },
+  ],
   displays: { laptop: { uuid: "LAPTOP" }, wide: { uuid: "WIDE" } },
   profiles: [
     {
@@ -2434,7 +2438,26 @@ describe("across spaces", () => {
       expect(spaceAt("d1").windows[1].claimId).toBeUndefined();
     });
 
-    it("aren't sent if they float", () => {
+    it("are sent if they float by default, and keep floating", async () => {
+      openClaimed(3, "elsewhere");
+      driver.update(3, { title: "Floating" });
+      open(4, { bundleID: "elsewhere", title: "Floating" });
+      manager.addWindow(4);
+      runPasses();
+      expect(backend.moves).toEqual([
+        { id: 3, to: "d0" },
+        { id: 4, to: "d0" },
+      ]);
+      expect(floating("d1")).toEqual([]);
+      expect(floating("d0")).toEqual([4]);
+
+      await finish(3, 4);
+      pass();
+      expect(floating("d0")).toEqual([4]);
+      expect(listed("d0")).toEqual([3]);
+    });
+
+    it("aren't sent if they aren't standard windows", () => {
       open(3, { bundleID: "elsewhere", isStandard: false });
       manager.addWindow(3);
       runPasses();
@@ -3831,6 +3854,20 @@ describe("resetting to config", () => {
       // It's only done once.
       move([2, "d1"]);
       expect(backend.moves).toHaveLength(2);
+    });
+
+    it("sends windows that float by default to the spaces that claim them", async () => {
+      add(5, { bundleID: "wide", title: "Floating" }, "e0");
+      expect(floating("e0")).toEqual([5]);
+      runPasses();
+      move([5, "d1"]);
+      expect(floating("d1")).toEqual([5]);
+
+      run("reset-profile");
+      expect(backend.moves).toEqual([{ id: 5, to: "e0" }]);
+      await finish(5);
+      expect(floating("e0")).toEqual([5]);
+      expect(floating("d1")).toEqual([]);
     });
 
     it("leaves hidden and floating windows on their spaces", () => {

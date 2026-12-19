@@ -230,7 +230,10 @@ export class Manager {
   private screens: ScreenInfo[] = [];
   /** The profile's claims, as of the last pass. */
   private claims: Claim[] = [];
-  /** Tiled windows just added, until a pass sends those claimed elsewhere. */
+  /**
+   * Windows just added, until a pass sends those claimed elsewhere. Floating
+   * ones too, but only standard windows are sent: a dialog stays by its parent.
+   */
   private readonly newWindows = new Set<number>();
   /**
    * Set while displays are changing, to something new each time they do. Until
@@ -350,12 +353,9 @@ export class Manager {
     const win = this.options.driver.snapshot(id);
     if (!win || win.hidden) return;
 
-    if (this.startsFloating(win)) {
-      addFloating(desktop.space, id);
-    } else {
-      placeWindow(desktop, win, insertAfterRecentFocus);
-      this.newWindows.add(id);
-    }
+    if (this.startsFloating(win)) addFloating(desktop.space, id);
+    else placeWindow(desktop, win, insertAfterRecentFocus);
+    if (win.isStandard) this.newWindows.add(id);
     this.relayout();
   }
 
@@ -1207,7 +1207,7 @@ export class Manager {
     for (const desktop of this.desktops.values()) {
       this.resetDesktop(desktop);
       // The next pass sends them, as if they were new.
-      for (const id of visibleWindows(desktop.space)) this.newWindows.add(id);
+      for (const id of allWindows(desktop.space)) this.newWindows.add(id);
     }
   }
 
@@ -1441,12 +1441,15 @@ export class Manager {
     for (const id of this.newWindows) {
       const win = this.options.driver.snapshot(id);
       const claim = win && findClaim(this.claims, win);
-      if (!claim || win.hidden || this.transits.has(id)) continue;
+      if (!claim || win.hidden || !win.isStandard || this.transits.has(id)) {
+        continue;
+      }
       const from = this.listedDesktop(id);
       const to = [...this.desktops.values()].find(({ claims }) =>
         claims.includes(claim),
       );
       if (!from || !to || from === to) continue;
+      // Floating windows stay floating there.
       const place = () => {
         insertByClaim(to.space, id, claim, to.claims);
       };
