@@ -10,6 +10,8 @@ export interface WindowSnapshot extends WindowInfo {
   id: number;
   /** False for dialogs, sheets and panels. */
   isStandard: boolean;
+  /** False for fixed-size windows, such as Xcode's welcome window. */
+  isResizable: boolean;
   hidden?: HiddenReason;
 }
 

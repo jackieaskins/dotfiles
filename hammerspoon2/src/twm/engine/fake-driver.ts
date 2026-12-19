@@ -32,13 +32,17 @@ export class FakeDriver implements WindowDriver {
   readonly forgotten = new Set<number>();
   private readonly windows = new Map<number, FakeWindow>();
 
-  /** Opens a window: a visible, standard one, except for what `window` says. */
+  /**
+   * Opens a window: a visible, standard, resizable one, except for what
+   * `window` says.
+   */
   add(id: number, window: Partial<FakeWindow> = {}): void {
     this.windows.set(id, {
       bundleID: "com.example.app",
       appName: "App",
       title: "Window",
       isStandard: true,
+      isResizable: true,
       frame: { x: 0, y: 0, w: 100, h: 100 },
       ...window,
     });
@@ -68,13 +72,15 @@ export class FakeDriver implements WindowDriver {
   snapshot(id: number): WindowSnapshot | null {
     const window = this.windows.get(id);
     if (!window) return null;
-    const { bundleID, appName, title, isStandard, hidden } = window;
+    const { bundleID, appName, title, isStandard, isResizable, hidden } =
+      window;
     return {
       id,
       bundleID,
       appName,
       title,
       isStandard,
+      isResizable,
       ...(hidden && { hidden }),
     };
   }

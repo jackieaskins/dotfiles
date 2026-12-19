@@ -212,14 +212,16 @@ describe("addWindow", () => {
     expect(listed()).toEqual([3, 2, 1]);
   });
 
-  it("floats windows matching floatByDefault, and ones that aren't standard", () => {
+  it("floats windows matching floatByDefault, and ones that aren't standard or resizable", () => {
     open(1, { bundleID: "floaty" });
     open(2, { isStandard: false });
     open(3, { bundleID: "first", isStandard: false });
-    for (const id of [1, 2, 3]) manager.addWindow(id);
+    open(4, { isResizable: false });
+    open(5, { bundleID: "first", isResizable: false });
+    for (const id of [1, 2, 3, 4, 5]) manager.addWindow(id);
     runPasses();
     expect(listed()).toEqual([]);
-    expect(floating()).toEqual([1, 2, 3]);
+    expect(floating()).toEqual([1, 2, 3, 4, 5]);
     expect(driver.calls).toEqual([]);
   });
 
@@ -1466,6 +1468,15 @@ describe("run", () => {
       expect(listed()).toEqual([1, 2, 3, 4]);
     });
 
+    it("doesn't tile a fixed-size window", () => {
+      open(4, { isResizable: false });
+      manager.addWindow(4);
+      driver.focusedId = 4;
+      run("float-toggle");
+      expect(listed()).toEqual([1, 2, 3]);
+      expect(floating()).toEqual([4]);
+    });
+
     it("sets whether an unfloated window is hidden", () => {
       run("float-toggle");
       driver.update(2, { hidden: "minimized" });
@@ -2459,6 +2470,14 @@ describe("across spaces", () => {
 
     it("aren't sent if they aren't standard windows", () => {
       open(3, { bundleID: "elsewhere", isStandard: false });
+      manager.addWindow(3);
+      runPasses();
+      expect(backend.moves).toEqual([]);
+      expect(floating("d1")).toEqual([3]);
+    });
+
+    it("aren't sent if they're fixed-size", () => {
+      open(3, { bundleID: "elsewhere", isResizable: false });
       manager.addWindow(3);
       runPasses();
       expect(backend.moves).toEqual([]);

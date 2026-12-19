@@ -282,8 +282,8 @@ interface Layout<P> {
 **New windows** (`windowCreated` / `windowAllowed`):
 
 1. Windows the filter rejects never arrive. If a title change makes the filter reject a managed window, it's removed.
-2. Float it if it matches `floatByDefault` or isn't a standard window (sheets, dialogs, panels).
-3. If it matches a claim in the active profile, insert it by rank on the claim's space. If that's not where it opened, a pass moves it there with the backend, once the mouse button is up (it might be a tab being dragged out). On the native backend, if the claimed desktop is hidden, or the window opened on a hidden desktop, it goes in the carry queue (below). Claims apply only when a window first appears (or on Reset profile); if the claimed desktop doesn't exist, it's unclaimed. A window that floats by default (`floatByDefault`) is sent the same way and keeps floating there, its frame moved along if the display changes; windows that float because they aren't standard (dialogs, sheets) aren't sent anywhere, so they stay by their parent.
+2. Float it if it matches `floatByDefault`, isn't a standard window (sheets, dialogs, panels) or is fixed-size (its `AXSize` can't be set, such as Xcode's welcome window). The window driver asks once per window and caches the answer; if the check fails it counts as resizable and asks again next time.
+3. If it matches a claim in the active profile, insert it by rank on the claim's space. If that's not where it opened, a pass moves it there with the backend, once the mouse button is up (it might be a tab being dragged out). On the native backend, if the claimed desktop is hidden, or the window opened on a hidden desktop, it goes in the carry queue (below). Claims apply only when a window first appears (or on Reset profile); if the claimed desktop doesn't exist, it's unclaimed. A window that floats by default (`floatByDefault`) is sent the same way and keeps floating there, its frame moved along if the display changes; windows that float because they aren't standard (dialogs, sheets) or are fixed-size aren't sent anywhere, so they stay where they opened.
 4. Otherwise insert it after the most recently focused window on the space where it opened, or at the end.
 
 Short-lived launch windows (Discord's "Discord Updater", ~1.5 s) are too long to wait out, so they need a `rejectTitles` rule.
@@ -294,7 +294,7 @@ Short-lived launch windows (Discord's "Discord Updater", ~1.5 s) are too long to
 
 **When commands work.** On the space with keyboard focus, on whichever display. Not on a fullscreen app's space, not while frozen, and window commands do nothing for unmanaged windows (or floating ones, for tiled-only commands).
 
-**Float / unfloat.** Float moves the entry to `floating` with `returnIndex`, raises it and gives it its last floating frame or 60% of the usable rect, centered. Unfloat saves the frame and reinserts at `returnIndex` (clamped), or places it as a new window if it never was tiled. Dialogs and sheets can't be unfloated (checked at keypress, so a misjudged window can be). A floating window moved to another space stays floating but loses its return index and frame.
+**Float / unfloat.** Float moves the entry to `floating` with `returnIndex`, raises it and gives it its last floating frame or 60% of the usable rect, centered. Unfloat saves the frame and reinserts at `returnIndex` (clamped), or places it as a new window if it never was tiled. Dialogs, sheets and fixed-size windows can't be unfloated (checked at keypress, so a misjudged dialog can be). A floating window moved to another space stays floating but loses its return index and frame.
 
 **Layout commands** (an alert shows the new layout or orientation for a second):
 
@@ -441,6 +441,7 @@ Measured during milestones 2, 7 and 9 (macOS 27.0.1, Hammerspoon 2 beta.5 to bet
 - **Carrying a window that isn't in front** (beta.9, macOS 27.0.1): raising it just before the press isn't enough. Right after a switch, with other windows over it, the desktop switches but the window stays behind ("macOS didn't take window … along"), seen with Discord and kitty; a later try works if it happens to be in front. Focusing it and waiting for that first is what the carry queue does.
 - **Moving other apps' windows between desktops** is refused since macOS 27.3 (`SLSBridgedMoveWindowsToManagedSpaceOperation`; the plain SkyLight calls have ignored other apps' windows since 14.5), per Hammerspoon 2's commit removing `moveToSpace()` (ea55af1). Not measured here: this Mac was on 27.0.1.
 - **Removing desktops** (beta.9, macOS 27.0): `space.remove()` works with Mission Control held open by `openMissionControl()`, as `addSpace()` does, so several go in one opening. Switching off a desktop with `goto()` first opens and closes Mission Control separately, which visibly flashes; the switch shortcut doesn't.
+- **Fixed-size windows** (beta.9, macOS 27.0.1): `win.axElement().isAttributeSettable("AXSize")` is `false` for Xcode's "Welcome to Xcode" window (a standard window) and for Notification Center widgets, `true` for Firefox, kitty, Messages, Discord and WhatsApp. Some apps might report it settable while refusing every size; not seen yet.
 - **"Switch to Desktop N" settings** live in `com.apple.symbolichotkeys` (`AppleSymbolicHotKeys` 118-126, ⌃⌥⌘ mask 1835008) once changed from the default, but whether they're on can't be checked reliably, so the TWM doesn't read them.
 
 ## Known limits

@@ -10,6 +10,8 @@ const FINDER = "com.apple.finder";
 export class HsWindowDriver implements WindowDriver {
   // `forID()` occasionally misses a window, so keep the ones events hand over.
   private readonly known = new Map<number, HSWindow>();
+  // A window's resizability doesn't change, and each check is an AX call.
+  private readonly resizable = new Map<number, boolean>();
 
   /** Keeps a window from an event, so that it can always be found. */
   remember(win: HSWindow): void {
@@ -19,6 +21,7 @@ export class HsWindowDriver implements WindowDriver {
   /** Drops a window that has closed. */
   forget(id: number): void {
     this.known.delete(id);
+    this.resizable.delete(id);
   }
 
   snapshot(id: number): WindowSnapshot | null {
@@ -34,6 +37,7 @@ export class HsWindowDriver implements WindowDriver {
       appName: app?.name ?? "",
       title: win.title ?? "",
       isStandard: win.isStandard,
+      isResizable: this.isResizable(win),
       ...(hidden && { hidden }),
     };
   }
@@ -89,6 +93,20 @@ export class HsWindowDriver implements WindowDriver {
 
   focused(): number | null {
     return hs.window.focusedWindow()?.id ?? null;
+  }
+
+  private isResizable(win: HSWindow): boolean {
+    let resizable = this.resizable.get(win.id);
+    if (resizable === undefined) {
+      try {
+        resizable = win.axElement().isAttributeSettable("AXSize");
+      } catch {
+        // Unsure, so let it tile. Ask again next time.
+        return true;
+      }
+      this.resizable.set(win.id, resizable);
+    }
+    return resizable;
   }
 
   private find(id: number): HSWindow | null {

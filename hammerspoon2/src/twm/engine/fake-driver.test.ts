@@ -14,6 +14,7 @@ describe("FakeDriver", () => {
       appName: "App",
       title: "Notes",
       isStandard: true,
+      isResizable: true,
     });
   });
 

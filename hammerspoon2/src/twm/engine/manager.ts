@@ -355,7 +355,7 @@ export class Manager {
 
     if (this.startsFloating(win)) addFloating(desktop.space, id);
     else placeWindow(desktop, win, insertAfterRecentFocus);
-    if (win.isStandard) this.newWindows.add(id);
+    if (canTile(win)) this.newWindows.add(id);
     this.relayout();
   }
 
@@ -863,12 +863,12 @@ export class Manager {
     driver.raise(id);
   }
 
-  /** Tiles a floating window, unless it's a dialog or the like. */
+  /** Tiles a floating window, unless it's a dialog, fixed-size or the like. */
   private unfloat(desktop: Desktop, id: number): void {
     const { driver } = this.options;
     const win = driver.snapshot(id);
     const frame = driver.getFrame(id);
-    if (!win?.isStandard || !frame) return;
+    if (!win || !canTile(win) || !frame) return;
 
     unfloatWindow(desktop.space, id, frame, () => {
       placeWindow(desktop, win, insertAfterRecentFocus);
@@ -1441,7 +1441,7 @@ export class Manager {
     for (const id of this.newWindows) {
       const win = this.options.driver.snapshot(id);
       const claim = win && findClaim(this.claims, win);
-      if (!claim || win.hidden || !win.isStandard || this.transits.has(id)) {
+      if (!claim || win.hidden || !canTile(win) || this.transits.has(id)) {
         continue;
       }
       const from = this.listedDesktop(id);
@@ -1583,7 +1583,7 @@ export class Manager {
 
   /** Whether a window floats when it's first added. */
   private startsFloating(win: WindowSnapshot): boolean {
-    return !win.isStandard || isFloatByDefault(this.options.config, win);
+    return !canTile(win) || isFloatByDefault(this.options.config, win);
   }
 
   /** The space that a window is listed on. */
@@ -1766,4 +1766,12 @@ function lastFocusedTile(space: SpaceState): number | null {
   const tiled = visibleWindows(space);
   const last = space.focusHistory.find((id) => tiled.includes(id));
   return last ?? tiled.at(0) ?? null;
+}
+
+/**
+ * Whether a window can be tiled: not a dialog, sheet or panel, and not
+ * fixed-size. Others float, stay where they opened and can't be unfloated.
+ */
+function canTile(win: WindowSnapshot): boolean {
+  return win.isStandard && win.isResizable;
 }
