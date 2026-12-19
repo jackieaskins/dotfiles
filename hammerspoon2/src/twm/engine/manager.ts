@@ -90,6 +90,12 @@ const FOCUS_MS = 300;
 /** How long to wait for a window to get to another desktop. */
 const TRANSIT_MS = 1000;
 
+/**
+ * How long to wait for a window to be carried to another desktop: the switch
+ * that carries it takes up to a second, and it's checked after.
+ */
+const CARRY_MS = 2500;
+
 /** How often to check whether a desktop we switched to is showing yet. */
 const SWITCH_POLL_MS = 100;
 
@@ -170,6 +176,8 @@ interface NextDisplay {
 interface Transit {
   /** Where it goes once it's there, if it's floating and changing screens. */
   frame?: Rect;
+  /** Whether it's being carried there, which shows that desktop. */
+  carried?: boolean;
 }
 
 export class Manager {
@@ -732,6 +740,9 @@ export class Manager {
     const id = next?.id ?? null;
     if (!next || id === null || this.transits.has(current)) return;
     const to = next.desktop;
+    const { backend } = this.options;
+    if (!backend.canMoveWindowTo(to.ref)) return;
+    if (!backend.canMoveWindowTo(desktop.ref)) return;
 
     exchangeWindows(this.state, current, id);
     recordFocus(to.space, current);
@@ -812,10 +823,16 @@ export class Manager {
     setHidden(desktop.space, id, this.hiddenOf(win));
   }
 
-  /** Moves the focused window to the space with a number, if there is one. */
+  /**
+   * Moves the focused window to the space with a number, if there is one. If
+   * the backend can't move it to that desktop, it carries it there instead,
+   * which shows the desktop.
+   */
   private moveToSpace(number: number): void {
     // Reordering desktops renumbers them, and no event says so.
     if (!this.readDesktops()) return;
+    // Each carry holds the mouse button down until it lands.
+    if (this.isCarrying()) return;
     const id = this.focusedWindow();
     if (id === null) return;
     const from = this.listedDesktop(id);
@@ -825,21 +842,34 @@ export class Manager {
     // macOS can leave focus on a window that's out of sight.
     if (!from.isShowing && !this.transits.has(id)) return;
 
-    this.sendWindow(win, from, to, () => {
-      insertAfterRecentFocus(to.space, id);
-    });
+    const { backend } = this.options;
+    const carry = !backend.canMoveWindowTo(to.ref);
+    // A carry picks the window up where it can be seen.
+    if (carry && (!backend.carryWindow || this.transits.has(id))) return;
+
+    this.sendWindow(
+      win,
+      from,
+      to,
+      () => {
+        insertAfterRecentFocus(to.space, id);
+      },
+      carry,
+    );
   }
 
   /**
    * Moves a window to another space, and to its desktop. If that's hidden, and
-   * the window was focused, focuses another on the space it left. `place` adds
-   * it to the list if it's tiled.
+   * the window was focused, focuses another on the space it left, unless it's
+   * carried, which shows that desktop. `place` adds it to the list if it's
+   * tiled.
    */
   private sendWindow(
     win: WindowSnapshot,
     from: Desktop,
     to: Desktop,
     place: () => void,
+    carry = false,
   ): void {
     const { driver } = this.options;
     const { id } = win;
@@ -853,14 +883,15 @@ export class Manager {
     const isFloating = to.space.floating.some(
       ({ windowId }) => windowId === id,
     );
-    const transit: Transit =
-      isFloating && frame
-        ? { frame: moveBetween(frame, from.frame, to.frame) }
-        : {};
+    const transit: Transit = {
+      ...(isFloating &&
+        frame && { frame: moveBetween(frame, from.frame, to.frame) }),
+      ...(carry && { carried: true }),
+    };
 
     // Before it moves: if it were still its app's main window, focusing another
     // of the app's windows might switch to the desktop it's on.
-    if (wasFocused && from.isShowing && !to.isShowing) {
+    if (wasFocused && from.isShowing && !to.isShowing && !carry) {
       const next = lastFocusedTile(from.space);
       if (next === null) this.commandFocuses = [];
       else this.focusTile(from.space, next);
@@ -883,11 +914,18 @@ export class Manager {
       this.relayout();
       return true;
     };
-    backend.moveWindow(id, to.ref).then(
+    const move =
+      transit.carried && backend.carryWindow
+        ? backend.carryWindow(id, to.ref)
+        : backend.moveWindow(id, to.ref);
+    move.then(
       () => {
         if (!finish()) return;
         if (transit.frame) driver.setFrame(id, transit.frame);
-        if (wasFocused) this.refocus(id, from, to);
+        // The user asked to go with it, so it keeps focus whatever the switch
+        // focused.
+        if (wasFocused && transit.carried) this.focusTile(to.space, id);
+        else if (wasFocused) this.refocus(id, from, to);
       },
       (error: unknown) => {
         if (!finish()) return;
@@ -901,7 +939,12 @@ export class Manager {
     );
     // A move resolves in about 50 ms. One that takes longer than this, such as
     // a hung app's, skips its frame and focus: by then they'd surprise.
-    delay(TRANSIT_MS, finish);
+    delay(transit.carried ? CARRY_MS : TRANSIT_MS, finish);
+  }
+
+  /** Whether a window is being carried to another desktop. */
+  private isCarrying(): boolean {
+    return [...this.transits.values()].some(({ carried }) => carried);
   }
 
   /** Puts a space back to its config. Its windows stay on it. */
@@ -1161,6 +1204,14 @@ export class Manager {
         claims.includes(claim),
       );
       if (!from || !to || from === to) continue;
+      if (!this.options.backend.canMoveWindowTo(to.ref)) {
+        this.options.log(
+          `didn't send "${win.title}" (${win.appName}) to desktop ` +
+            `${String(to.number)}: macOS can't move windows to a desktop ` +
+            "that isn't showing",
+        );
+        continue;
+      }
       this.sendWindow(win, from, to, () => {
         insertByClaim(to.space, id, claim, to.claims);
       });
@@ -1241,6 +1292,8 @@ export class Manager {
         if (win?.hidden || refs.length !== 1 || refs[0] === desktop.ref) {
           continue;
         }
+        // If it can't be moved back, the pass lists it where it is.
+        if (!backend.canMoveWindowTo(desktop.ref)) continue;
         this.startMove(id, desktop, {});
       }
     }

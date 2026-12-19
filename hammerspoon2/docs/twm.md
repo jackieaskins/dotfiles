@@ -36,7 +36,8 @@ Status: milestones 1-10 are done (see [History](#history)). The TWM tiles every 
 
 - System Settings → Desktop & Dock → Mission Control: "Displays have separate Spaces" on (or the `auto` backend falls back to virtual spaces), and "Automatically rearrange Spaces based on most recent use" off (it would change which config space each desktop gets).
 - Keyboard Shortcuts → Mission Control: move every "Switch to Desktop N" shortcut to ⌃⌥⌘ N (or whatever `switchDesktopMods` says) and turn each one on. macOS adds a new desktop's shortcut turned off, including desktops the TWM creates.
-- Hammerspoon 2 needs Accessibility, and event posting (`hs.permissions.checkEventPosting()`); without the latter, switching falls back to clicking through Mission Control.
+- Desktop & Dock → Windows: "Drag windows using ⌃⌘ and click" on (`NSGlobalDomain.NSWindowShouldDragOnGesture`, set in `nix/configuration/default.nix`). Moving a window to a hidden desktop on its own display drags it with ⌃⌘; without the setting, that move fails and is logged. Apps pick the setting up when they next start.
+- Hammerspoon 2 needs Accessibility, and event posting (`hs.permissions.checkEventPosting()`); without the latter, switching falls back to clicking through Mission Control, and windows can't be moved to hidden desktops.
 
 For the virtual backend on a Mac with Spaces, the "Switch to Desktop N" shortcuts must not be on ⌃ N, or they take the keys before the TWM.
 
@@ -118,7 +119,7 @@ All under `src/twm/`.
 | `engine/space-menu.ts`                              | What the spaces menu bar item shows                                                                                                                     |
 | `adapters/window-driver.ts`                         | `HsWindowDriver` over `HSWindow`                                                                                                                        |
 | `adapters/native-spaces.ts`                         | `NativeSpaces` over `hs.screen` / `HSSpace`                                                                                                             |
-| `adapters/events.ts`, `hotkeys.ts`, `mouse.ts`      | Event sources into the `Manager`                                                                                                                        |
+| `adapters/events.ts`, `hotkeys.ts`, `mouse.ts`      | Event sources into the `Manager`; `mouse.ts` also hides the TWM's own clicks from it (`withOwnMouseEvents`)                                             |
 | `adapters/menubar.ts`, `title-icons.ts`, `alert.ts` | Spaces menu bar item (SF Symbols drawn into a template image), alerts                                                                                   |
 | `adapters/store.ts`, `session.ts`, `config-file.ts` | `hs.userdefaults` storage, login session and screen lock (via shell), reading `twm.jsonc`                                                               |
 
@@ -281,7 +282,7 @@ interface Layout<P> {
 
 1. Windows the filter rejects never arrive. If a title change makes the filter reject a managed window, it's removed.
 2. Float it if it matches `floatByDefault` or isn't a standard window (sheets, dialogs, panels).
-3. If it matches a claim in the active profile, insert it by rank on the claim's space. If that's not where it opened, a pass moves it there with the backend, once the mouse button is up (it might be a tab being dragged out). Claims apply only when a window first appears; if the claimed desktop doesn't exist, it's unclaimed. Floating windows aren't sent anywhere.
+3. If it matches a claim in the active profile, insert it by rank on the claim's space. If that's not where it opened, a pass moves it there with the backend, once the mouse button is up (it might be a tab being dragged out). On the native backend that only works if the claimed desktop is showing (on another display); otherwise the window stays where it opened, and that's logged. Claims apply only when a window first appears; if the claimed desktop doesn't exist, it's unclaimed. Floating windows aren't sent anywhere.
 4. Otherwise insert it after the most recently focused window on the space where it opened, or at the end.
 
 Short-lived launch windows (Discord's "Discord Updater", ~1.5 s) are too long to wait out, so they need a `rejectTitles` rule.
@@ -308,7 +309,7 @@ Short-lived launch windows (Discord's "Discord Updater", ~1.5 s) are too long to
 
 **Moving between spaces and focus.**
 
-- Move to space N (global number, can be on another display): inserted after the target's most recently focused window, moved with `backend.moveWindow`, claims ignored. The view never switches: focus stays with the window if the target is showing elsewhere, else goes to the most recently focused tile left behind. Passes leave the window alone until the move finishes or 1 s passes.
+- Move to space N (global number, can be on another display): inserted after the target's most recently focused window, claims ignored. If the backend can reach the target (`canMoveWindowTo`: virtual always, native only if it's showing elsewhere), it's moved with `backend.moveWindow` and the view never switches: focus stays with the window if the target is showing elsewhere, else goes to the most recently focused tile left behind. Otherwise (a hidden native desktop) it's carried with `backend.carryWindow`, which shows the target, and the window keeps focus. Passes leave the window alone until the move finishes or 1 s passes (2.5 s for a carry). One carry at a time: move commands do nothing while one is going on.
 - Directional focus and swap use the layout's `neighbor`. With no neighbor that way, both cross to the nearest display in that direction (its showing desktop, the first window reached going that way, nearest across). Swap across displays exchanges list places and desktops. Neither acts on a fullscreen space or an empty desktop (swap would strand a window).
 - If the focused window isn't tiled here, directional focus goes to the most recently focused tile, whatever the direction.
 - For 300 ms after a command focuses a window, commands treat it as focused (`focus()` settles late, and apps sometimes bring another window forward).
@@ -338,7 +339,9 @@ interface SpaceBackend {
   focusedSpace(): SpaceRef | null;
   desktopsOfWindow(id: number): SpaceRef[];
   ensureSpaces(screenUuid: string, count: number): Promise<void>;
-  moveWindow(id: number, to: SpaceRef): Promise<void>;
+  moveWindow(id: number, to: SpaceRef): Promise<void>; // never switches
+  canMoveWindowTo(ref: SpaceRef): boolean; // native: if showing; virtual: always
+  carryWindow?(id: number, to: SpaceRef): Promise<void>; // native: switches to it
   activate(ref: SpaceRef): void; // starts a switch; the next pass sees it
   canPlaceWindowsOn(ref: SpaceRef): boolean; // native: always; virtual: if showing
 }
@@ -358,7 +361,12 @@ interface Parking {
 - **Creating.** Open Mission Control once, `await screen.addSpace()` per missing desktop, close it: ~50 ms each instead of ~650 ms, no flashing. New desktops go at the end (after fullscreen spaces) and renumber later displays, so numbers are re-read. Only done at startup and on display changes, so deleting one in Mission Control doesn't bring it straight back.
 - **Switching.** `activate` posts the "Switch to Desktop N" shortcut with exactly `switchDesktopMods` via `hs.eventtap` (works with other modifiers held). It lands in 280-380 ms; if no `spaceChange` arrives in ~600 ms, or event posting isn't permitted, it falls back to `space.goto()`, which visibly opens Mission Control (its `spaceChange` comes in ~150-210 ms but its Promise only resolves when Mission Control closes, up to ~1.1 s, so nothing waits on it). The manager reacts to `spaceChange`, which fires exactly once per switch of any kind, and not for switching to a desktop already showing. TWM keybinds that collide with the switch shortcuts aren't bound (`reserved`).
 - **Focus on switch.** The shortcut focuses the target's front window, even on another display, but an empty target leaves focus where it was. `windowFocused` and `spaceChange` come in no fixed order, so handlers read `hs.screen.focusedSpace()`. After ⌘-Tab across desktops macOS may refocus another window, so focus settles on the last `windowFocused`.
-- **Moving windows.** `hs.window.moveToSpaceForID(id, space)` (works even when `forID()` can't find the window). Between displays the promise resolves in ~50 ms but macOS moves the frame ~200 ms later; a frame set right after resolving sticks. A scripted move fires no event, so it runs its own pass. Since beta.8, moving the focused window off a showing desktop can leave focus on Finder's desktop (`focusedWindow()` returns ID 0), so the manager refocuses the moved window unless the user focused something else.
+- **Moving windows.** Since macOS 27.3 apps can't move other apps' windows between desktops, and Hammerspoon 2 dropped `moveToSpace()` and `hs.window.moveToSpaceForID()` after beta.9. So:
+  - `moveWindow` only reaches a desktop showing on another display: it sets the window's frame onto that display (`moveBetween` from the display it's on), macOS puts it on the desktop showing there, and the promise resolves once `spacesForID` says so (rejects after 1 s). The move fires `windowMoved`, which the transit ignores.
+  - `carryWindow` reaches a hidden desktop, for move-to-N only. On another display, it posts that desktop's "Switch to Desktop N" shortcut, waits for it to show, then moves the window by frame. On the window's own display, it drags the window: refuses if the left button is down, raises the window, posts a ⌃⌘ left mouse down in the middle of its visible part (`grabPoint`), waits 50 ms, posts a drag event and the switch shortcut, waits for the switch (up to 1 s) plus 50 ms, posts the mouse up and puts the pointer back. It doesn't wait for the command's keys (MEH) to be let go: the posted events' flags win over keys held down. Holding a window while switching takes it along, as when the user drags it. It rejects if the switch or the window's arrival (1 s) doesn't happen.
+  - The mouse watcher (`adapters/mouse.ts`) ignores the left button while a carry posts its events, and for 200 ms after (`withOwnMouseEvents`), so they don't count as the user's drags.
+  - Claims and restoring after a display change skip hidden desktops; a pass then lists the window where it is.
+- **Focus after a move.** Moving the focused window off a showing desktop can leave focus on Finder's desktop (`focusedWindow()` returns ID 0), so the manager refocuses the moved window unless the user focused something else. A carried window is always focused again, since the switch may have focused the target's front window.
 - **Hidden desktops.** A window on a hidden desktop is reachable (`forID`, `allWindows`, `windowsForApp` agree) once an accessibility client has seen it since it opened; frames set on it stick. Cold (e.g. after login), only each app's main/focused window is reachable. So passes lay out hidden desktops too, without raising, retry unreachable windows each pass, and add never-seen windows when their desktop shows. `spacesForID` and `HSSpace.windowIDs()` see every window. `windowIDs()` also lists non-app windows (JankyBorders overlays), which is why only windows the filter reports are managed.
 
 ### Virtual (`engine/virtual-spaces.ts`)
@@ -425,6 +433,8 @@ Measured during milestones 2, 7 and 9 (macOS 27.0.1, Hammerspoon 2 beta.5 to bet
 - **A build can reload twice**: the freshly loaded config may pick up the build's last file events. Restoring tolerates it.
 - **Windowfilter listeners crashed beta.5 while Discord ran**; fixed by beta.7. Discord opens a short-lived updater window on launch.
 - **Finder's desktop** can't be focused through Accessibility (its `AXFocused` can't be set), hence `focusDesktop` activates Finder.
+- **Carrying a window** (beta.9, macOS 27.0.1, two displays): a ⌃⌘ drag held through a "Switch to Desktop N" shortcut takes the window along, even with MEH still held (Finder, kitty and others alike). The switch lands 275-330 ms after it's posted, and the window is on the new desktop within 10 ms of the mouse up. Waiting for MEH to be let go cost up to 1.2 s, so the TWM doesn't. Across displays, switch then frame move: 360-460 ms in all, and `spacesForID` shows the new desktop within ~110 ms of the frame write.
+- **Moving other apps' windows between desktops** is refused since macOS 27.3 (`SLSBridgedMoveWindowsToManagedSpaceOperation`; the plain SkyLight calls have ignored other apps' windows since 14.5), per Hammerspoon 2's commit removing `moveToSpace()` (ea55af1). Not measured here: this Mac was on 27.0.1.
 - **"Switch to Desktop N" settings** live in `com.apple.symbolichotkeys` (`AppleSymbolicHotKeys` 118-126, ⌃⌥⌘ mask 1835008) once changed from the default, but whether they're on can't be checked reliably, so the TWM doesn't read them.
 
 ## Known limits
@@ -438,6 +448,8 @@ Measured during milestones 2, 7 and 9 (macOS 27.0.1, Hammerspoon 2 beta.5 to bet
 - Floating windows can end up behind tiles (`raise()` never lifts above the focused window).
 - What the applier learns (refused sizes) isn't saved across reloads.
 - Virtual backend: displays stacked vertically weren't tested for parking.
+- Native backend: windows reach a hidden desktop only through move-to-N, which shows it. Claims for a hidden desktop don't apply.
+- Carrying a window clicks it: an always-on-top window over its middle would be dragged instead, and apps that ignore the ⌃⌘ gesture (it's AppKit's) can't be carried. It also moves the pointer for a moment, and a click of the user's own during it is ignored.
 
 ## Debugging
 

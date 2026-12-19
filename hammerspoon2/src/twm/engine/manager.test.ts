@@ -2265,6 +2265,62 @@ describe("across spaces", () => {
         expect(logs).toEqual([]);
       });
     });
+
+    describe("on native Spaces", () => {
+      beforeEach(() => {
+        backend.onlyToShowing = true;
+      });
+
+      it("carries it to a hidden desktop, which shows, and keeps focus", async () => {
+        run("move-to-space-3");
+        expect(backend.carries).toEqual([{ id: 1, to: "d2" }]);
+        expect(backend.moves).toEqual([]);
+        // Not handed to another window: the user is going with it.
+        expect(focusCalls()).toEqual([]);
+        driver.focusedId = 4;
+        await finish(1);
+        expect(backend.connected[0].showing).toBe("d2");
+        expect(listed("d1")).toEqual([2, 3]);
+        expect(listed("d2")).toEqual([4, 5, 1]);
+        expect(focusCalls()).toEqual([1]);
+      });
+
+      it("moves it to a desktop showing on another display", () => {
+        run("move-to-space-5");
+        expect(backend.moves).toEqual([{ id: 1, to: "e0" }]);
+        expect(backend.carries).toEqual([]);
+      });
+
+      it("carries it to a hidden desktop on another display", () => {
+        run("move-to-space-6");
+        expect(backend.carries).toEqual([{ id: 1, to: "e1" }]);
+      });
+
+      it("carries one window at a time", async () => {
+        run("move-to-space-3");
+        driver.focusedId = 2;
+        run("move-to-space-4");
+        expect(backend.carries).toEqual([{ id: 1, to: "d2" }]);
+
+        await finish(1);
+        backend.focusedRef = "d2";
+        driver.focusedId = 1;
+        run("move-to-space-4");
+        expect(backend.carries).toEqual([
+          { id: 1, to: "d2" },
+          { id: 1, to: "d3" },
+        ]);
+      });
+
+      it("goes back where it is if it can't be carried", async () => {
+        run("move-to-space-3");
+        backend.failMove(1);
+        await settle();
+        expect(listed("d1")).toEqual([2, 3, 1]);
+        expect(listed("d2")).toEqual([4, 5]);
+        expect(logs).toHaveLength(1);
+      });
+    });
   });
 
   describe("new windows with claims", () => {
@@ -2447,6 +2503,19 @@ describe("across spaces", () => {
       expect(backend.moves).toEqual([]);
     });
 
+    it("stay on native Spaces if that desktop is hidden, and say so", () => {
+      backend.onlyToShowing = true;
+      openClaimed(3, "elsewhere");
+      runPasses();
+      expect(backend.moves).toEqual([]);
+      expect(backend.carries).toEqual([]);
+      expect(listed("d1")).toEqual([1, 3, 2]);
+      expect(logs).toEqual([
+        "didn't send \"Window\" (App) to desktop 1: macOS can't move " +
+          "windows to a desktop that isn't showing",
+      ]);
+    });
+
     describe("focus", () => {
       it("goes back to the last focused window if theirs is sent away", () => {
         openClaimed(3, "elsewhere");
@@ -2504,6 +2573,13 @@ describe("across spaces", () => {
         await finish(3);
         expect(listed("e1")).toEqual([3]);
         expect(focusCalls()).toEqual([1]);
+      });
+
+      it("are sent on native Spaces to a showing desktop", () => {
+        backend.onlyToShowing = true;
+        openClaimed(3, "wide");
+        runPasses();
+        expect(backend.moves).toEqual([{ id: 3, to: "e0" }]);
       });
 
       it("only go by this profile's claims", () => {
@@ -2609,6 +2685,18 @@ describe("across spaces", () => {
       unplug();
       await changeDisplays();
       expect(listed("d1")).toEqual([2, 1]);
+    });
+
+    it("leaves windows on native Spaces if their desktop is hidden", async () => {
+      backend.onlyToShowing = true;
+      unplug();
+      await changeDisplays();
+      plugIn();
+      show("e1", "DESK");
+      await changeDisplays();
+      expect(backend.moves).toEqual([]);
+      expect(listed("e0")).toEqual([]);
+      expect([...listed("d0")].sort()).toEqual([3, 4]);
     });
 
     it("doesn't move windows that macOS has already moved back", async () => {

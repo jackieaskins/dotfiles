@@ -42,8 +42,22 @@ export interface SpaceBackend {
   desktopsOfWindow(id: number): SpaceRef[];
   /** Adds desktops to a screen until it has at least `count`. */
   ensureSpaces(screenUuid: string, count: number): Promise<void>;
-  /** Resolves once the window is there, or rejects if it can't be moved. */
+  /**
+   * Moves a window to a desktop without changing what any display shows.
+   * Resolves once the window is there, or rejects if it can't be moved.
+   */
   moveWindow(id: number, to: SpaceRef): Promise<void>;
+  /**
+   * Whether `moveWindow` can move a window to a desktop now. Native desktops
+   * can only be reached while they're showing; virtual ones always can.
+   */
+  canMoveWindowTo(ref: SpaceRef): boolean;
+  /**
+   * Moves a window to a desktop that `moveWindow` can't reach, by carrying it
+   * there, which shows that desktop. Only for the focused window, on a showing
+   * desktop. Resolves once it's there, or rejects. Native only.
+   */
+  carryWindow?(id: number, to: SpaceRef): Promise<void>;
   /**
    * Starts showing a desktop on its screen. Returns straight away: the switch
    * lands later, and the pass after it sees it.

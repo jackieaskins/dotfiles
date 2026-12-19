@@ -5,6 +5,7 @@ import {
   centeredRect,
   clampWeights,
   firstRectInDirection,
+  grabPoint,
   intersection,
   MIN_SIZE,
   moveBetween,
@@ -57,6 +58,31 @@ describe("intersection", () => {
       { x: 200, y: 0, w: 100, h: 100 },
     );
     expect(w * h).toBe(0);
+  });
+});
+
+describe("grabPoint", () => {
+  const display = { x: 0, y: 0, w: 1000, h: 800 };
+
+  it("picks the middle of a window on its display", () => {
+    expect(grabPoint({ x: 100, y: 100, w: 400, h: 200 }, display)).toEqual({
+      x: 300,
+      y: 200,
+    });
+  });
+
+  it("picks the middle of the part that's on the display", () => {
+    expect(grabPoint({ x: 800, y: 600, w: 400, h: 400 }, display)).toEqual({
+      x: 900,
+      y: 700,
+    });
+  });
+
+  it("picks the middle of the window if none of it is on the display", () => {
+    expect(grabPoint({ x: 1100, y: 0, w: 200, h: 100 }, display)).toEqual({
+      x: 1200,
+      y: 50,
+    });
   });
 });
 

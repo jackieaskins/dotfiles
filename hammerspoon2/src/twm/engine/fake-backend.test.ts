@@ -112,6 +112,24 @@ describe("FakeBackend", () => {
     await expect(closed).rejects.toThrow("No window 1");
   });
 
+  it("moves windows to any desktop unless it's like native Spaces", () => {
+    expect(backend.canMoveWindowTo("b")).toBe(true);
+    backend.onlyToShowing = true;
+    expect(backend.canMoveWindowTo("a")).toBe(true);
+    expect(backend.canMoveWindowTo("b")).toBe(false);
+  });
+
+  it("shows the desktop a window is carried to once it's there", async () => {
+    backend.putWindow(1, "a");
+    const carried = backend.carryWindow(1, "b");
+    expect(backend.carries).toEqual([{ id: 1, to: "b" }]);
+    expect(backend.screens()[0].showing).toBe("a");
+    backend.finishMove(1);
+    await carried;
+    expect(backend.desktopsOfWindow(1)).toEqual(["b"]);
+    expect(backend.screens()[0].showing).toBe("b");
+  });
+
   it("throws on finishing a move that wasn't started", () => {
     expect(() => {
       backend.finishMove(1);

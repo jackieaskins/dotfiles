@@ -39,6 +39,19 @@ export function intersection(a: Rect, b: Rect): Rect {
   };
 }
 
+/**
+ * Where to pick a window up with the mouse: the middle of the part of it on
+ * `display`, or of the whole window if none of it is.
+ */
+export function grabPoint(
+  frame: Rect,
+  display: Rect,
+): { x: number; y: number } {
+  const visible = intersection(frame, display);
+  const { x, y, w, h } = visible.w > 0 && visible.h > 0 ? visible : frame;
+  return { x: x + w / 2, y: y + h / 2 };
+}
+
 /** How much of two rects overlaps, in square points. */
 export function overlapArea(a: Rect, b: Rect): number {
   const { w, h } = intersection(a, b);

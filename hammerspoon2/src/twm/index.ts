@@ -140,7 +140,7 @@ async function start(
     // Its spaces come from the config, so there are none to create.
     logScreens(config, backend.screens());
   } else {
-    backend = new NativeSpaces(resolveSwitchDesktopMods(config));
+    backend = new NativeSpaces(resolveSwitchDesktopMods(config), driver);
     await createDesktops(config, backend);
   }
 

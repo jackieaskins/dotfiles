@@ -12,6 +12,8 @@ interface PendingMove {
   to: SpaceRef;
   resolve: () => void;
   reject: (reason: Error) => void;
+  /** Whether it's a carry, which shows the desktop when it lands. */
+  carried: boolean;
 }
 
 export class FakeBackend implements SpaceBackend {
@@ -20,6 +22,13 @@ export class FakeBackend implements SpaceBackend {
   focusedRef: SpaceRef | null = null;
   /** Every call to `moveWindow`, oldest first. */
   moves: { id: number; to: SpaceRef }[] = [];
+  /** Every call to `carryWindow`, oldest first. */
+  carries: { id: number; to: SpaceRef }[] = [];
+  /**
+   * If set, `moveWindow` only reaches showing desktops, as on native Spaces,
+   * and others need `carryWindow`.
+   */
+  onlyToShowing = false;
   /** Every call to `activate`, oldest first. */
   activations: SpaceRef[] = [];
   /** If set, `ensureSpaces` fails with it. */
@@ -62,6 +71,7 @@ export class FakeBackend implements SpaceBackend {
       move.reject(new Error(`No space ${move.to}`));
     } else {
       this.windows.set(id, [move.to]);
+      if (move.carried) this.show(move.to);
       move.resolve();
     }
   }
@@ -114,22 +124,43 @@ export class FakeBackend implements SpaceBackend {
   /** The window stays where it is until `finishMove` or `failMove`. */
   moveWindow(id: number, to: SpaceRef): Promise<void> {
     this.moves.push({ id, to });
-    return new Promise((resolve, reject) => {
-      this.pending.push({ id, to, resolve, reject });
-    });
+    return this.startMove(id, to, false);
+  }
+
+  canMoveWindowTo(ref: SpaceRef): boolean {
+    return !this.onlyToShowing || this.connected.some((s) => s.showing === ref);
+  }
+
+  /**
+   * As `moveWindow`, but `finishMove` also shows the desktop, as the switch
+   * that carries it there would.
+   */
+  carryWindow(id: number, to: SpaceRef): Promise<void> {
+    this.carries.push({ id, to });
+    return this.startMove(id, to, true);
   }
 
   /** Shows the desktop straight away, as if the switch had landed. */
   activate(ref: SpaceRef): void {
     this.activations.push(ref);
-    const screen = this.connected.find(({ desktops }) =>
-      desktops.includes(ref),
-    );
-    if (screen) screen.showing = ref;
+    this.show(ref);
   }
 
   canPlaceWindowsOn(): boolean {
     return true;
+  }
+
+  private startMove(id: number, to: SpaceRef, carried: boolean): Promise<void> {
+    return new Promise((resolve, reject) => {
+      this.pending.push({ id, to, resolve, reject, carried });
+    });
+  }
+
+  private show(ref: SpaceRef): void {
+    const screen = this.connected.find(({ desktops }) =>
+      desktops.includes(ref),
+    );
+    if (screen) screen.showing = ref;
   }
 
   private takeMove(id: number): PendingMove {

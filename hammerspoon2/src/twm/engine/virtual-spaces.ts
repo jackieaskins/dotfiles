@@ -237,6 +237,11 @@ export class VirtualSpaces implements SpaceBackend, Parking {
     this.options.onSwitch?.(ref);
   }
 
+  /** Parking reaches every space. */
+  canMoveWindowTo(): boolean {
+    return true;
+  }
+
   /** Whether a space is showing, so that its windows can be laid out. */
   canPlaceWindowsOn(ref: SpaceRef): boolean {
     return this.isShowing(ref, this.displays());
