@@ -96,6 +96,18 @@ const TRANSIT_MS = 1000;
  */
 const CARRY_MS = 2500;
 
+/**
+ * How long to leave between carries, so that the last one's mouse events and
+ * switch are over.
+ */
+const CARRY_GAP_MS = 200;
+
+/**
+ * How long a window in the carry queue gets to become focused. A carry grabs it
+ * where it is, so it has to be in front.
+ */
+const CARRY_FOCUS_MS = 1000;
+
 /** How often to check whether a desktop we switched to is showing yet. */
 const SWITCH_POLL_MS = 100;
 
@@ -181,6 +193,33 @@ interface Transit {
   frame?: Rect;
   /** Whether it's being carried there, which shows that desktop. */
   carried?: boolean;
+  /** Whether it's waiting its turn in the carry queue. */
+  queued?: boolean;
+  /** Called once, when it's there, or has failed or taken too long. */
+  done?: () => void;
+}
+
+/** A window waiting in the carry queue. */
+interface QueuedCarry {
+  id: number;
+  /** Whether the desktop it's on has been shown, if it was hidden. */
+  switched?: boolean;
+  /** Whether it's been focused, so that it's in front to be grabbed. */
+  focused?: boolean;
+}
+
+/**
+ * Windows being moved one at a time to desktops that can't be reached without
+ * switching, and what to go back to once they have.
+ */
+interface CarryRun {
+  queue: QueuedCarry[];
+  /** The desktop each screen was showing when it started. */
+  showing: Map<string, SpaceRef>;
+  /** The window focused when it started. It's carried last, and kept focus. */
+  focused: number | null;
+  /** The windows it has started moving. */
+  started: Set<number>;
 }
 
 export class Manager {
@@ -231,6 +270,9 @@ export class Manager {
    */
   private readonly transits = new Map<number, Transit>();
 
+  /** Windows being carried one at a time, if there are any. */
+  private carryRun?: CarryRun;
+
   /** When each space was last hidden by a switch that `switched` reported. */
   private readonly hiddenAt = new Map<SpaceRef, number>();
 
@@ -274,6 +316,7 @@ export class Manager {
     const token = Symbol();
     this.frozen = token;
     this.transits.clear();
+    this.carryRun = undefined;
     this.options.delay(DISPLAYS_MS, () => {
       if (this.frozen !== token || this.locked) return;
       if (isSettled(this.options.backend.screens())) void this.thaw(token);
@@ -525,12 +568,20 @@ export class Manager {
       return;
     }
 
-    // Switching focuses the desktop's front window, so wait until it has.
     this.activate(desktop.ref);
+    this.focusOnceShowing(desktop.ref, id);
+  }
+
+  /**
+   * Focuses a window once its desktop is showing, which a switch may still be
+   * on its way to. Switching focuses the desktop's front window, so it waits
+   * until that has happened.
+   */
+  private focusOnceShowing(ref: SpaceRef, id: number): void {
     const deadline = this.options.now() + SWITCH_MS;
     const check = () => {
       if (this.frozen || this.options.now() > deadline) return;
-      const now = this.desktops.get(desktop.ref);
+      const now = this.desktops.get(ref);
       if (now?.isShowing) this.focusTile(now.space, id);
       else this.options.delay(SWITCH_POLL_MS, check);
     };
@@ -912,10 +963,15 @@ export class Manager {
 
     /** Returns false if it has closed, or been sent elsewhere since. */
     const finish = (): boolean => {
-      if (this.transits.get(id) !== transit) return false;
-      this.transits.delete(id);
-      this.relayout();
-      return true;
+      const { done } = transit;
+      transit.done = undefined;
+      const isCurrent = this.transits.get(id) === transit;
+      if (isCurrent) {
+        this.transits.delete(id);
+        this.relayout();
+      }
+      done?.();
+      return isCurrent;
     };
     const move =
       transit.carried && backend.carryWindow
@@ -945,9 +1001,193 @@ export class Manager {
     delay(transit.carried ? CARRY_MS : TRANSIT_MS, finish);
   }
 
-  /** Whether a window is being carried to another desktop. */
+  /** Whether a window is being carried to another desktop, or waiting to be. */
   private isCarrying(): boolean {
-    return [...this.transits.values()].some(({ carried }) => carried);
+    return [...this.transits.values()].some(
+      ({ carried, queued }) => carried === true || queued === true,
+    );
+  }
+
+  /**
+   * Whether the backend can move a window between two desktops without
+   * switching. A native window can only be moved from a showing desktop, which
+   * is also when one can be moved to it.
+   */
+  private canMoveBetween(from: SpaceRef, to: SpaceRef): boolean {
+    const { backend } = this.options;
+    return backend.canMoveWindowTo(from) && backend.canMoveWindowTo(to);
+  }
+
+  /**
+   * Lists a window on the space it's going to, and queues it to be carried to
+   * that desktop. `place` adds it to the list, unless it's listed there
+   * already. Leaves passes to it until its turn.
+   */
+  private queueCarry(id: number, to: Desktop, place?: () => void): void {
+    if (place) {
+      const wasFocused = this.focusedWindow() === id;
+      transferWindow(this.state, id, to.ref, place);
+      if (wasFocused) recordFocus(to.space, id);
+    }
+    this.forgetFrame(id);
+    this.transits.set(id, { queued: true });
+
+    if (this.carryRun) {
+      this.carryRun.queue.push({ id });
+      return;
+    }
+    const run: CarryRun = {
+      queue: [{ id }],
+      showing: new Map(
+        this.screens.flatMap(({ uuid, showing }) =>
+          showing === null ? [] : [[uuid, showing] as const],
+        ),
+      ),
+      focused: this.focusedWindow(),
+      started: new Set(),
+    };
+    this.carryRun = run;
+    // After the pass that queued it, which may queue others.
+    this.options.delay(CARRY_GAP_MS, () => {
+      this.nextCarry(run);
+    });
+  }
+
+  /**
+   * Carries the next window in the queue, or ends the run if there's none.
+   * Windows whose desktops are showing go first, so that fewer switches are
+   * needed, and the focused window last, so that the user ends up with it.
+   */
+  private nextCarry(run: CarryRun): void {
+    if (this.carryRun !== run || !this.readDesktops()) return;
+    run.queue = run.queue.filter(
+      ({ id }) => this.transits.get(id)?.queued === true,
+    );
+    const others = run.queue.filter(({ id }) => id !== run.focused);
+    const next =
+      others.find(({ id }) => this.desktopOf(id)?.isShowing) ??
+      others.at(0) ??
+      run.queue.at(0);
+    if (next) this.carryQueued(run, next);
+    else this.endCarries(run);
+  }
+
+  /**
+   * Moves a window in the queue to the desktop of the space it's listed on.
+   * First, if it has to, shows the desktop it's on, and focuses it so that
+   * it's in front to be grabbed.
+   */
+  private carryQueued(run: CarryRun, next: QueuedCarry): void {
+    if (this.carryRun !== run) return;
+    const { backend, delay, driver, log, now } = this.options;
+    const retry = (again: () => void) => {
+      delay(SWITCH_POLL_MS, again);
+    };
+    /** Checks `ready` until it passes, or `ms` go by, then carries on. */
+    const waitFor = (ready: () => boolean, ms: number) => {
+      const deadline = now() + ms;
+      const check = () => {
+        if (this.carryRun !== run) return;
+        if (ready() || now() > deadline) this.carryQueued(run, next);
+        else retry(check);
+      };
+      retry(check);
+    };
+    // A carry holds the mouse button down, so not while the user is.
+    if (this.mouseBusy) {
+      retry(() => {
+        this.carryQueued(run, next);
+      });
+      return;
+    }
+    if (!this.readDesktops()) return; // Freezing drops the run.
+
+    const { id } = next;
+    const to = this.listedDesktop(id);
+    const from = this.desktopOf(id);
+    const win = driver.snapshot(id);
+    if (!to || !from || !win || win.hidden || from === to) {
+      // It's closed, hidden or there already: the pass lists it where it is.
+      this.dequeue(run, id);
+      this.nextCarry(run);
+      return;
+    }
+
+    if (!backend.canMoveWindowTo(from.ref)) {
+      if (next.switched) {
+        log(
+          `didn't send "${win.title}" (${win.appName}) to desktop ` +
+            `${String(to.number)}: couldn't show desktop ` +
+            `${String(from.number)}, which it's on`,
+        );
+        this.dequeue(run, id);
+        this.nextCarry(run);
+        return;
+      }
+      // A carry picks the window up where it can be seen.
+      next.switched = true;
+      backend.activate(from.ref);
+      waitFor(() => backend.canMoveWindowTo(from.ref), SWITCH_MS);
+      return;
+    }
+
+    const carry = !backend.canMoveWindowTo(to.ref);
+    // If another window is in front of it, that's the one that's grabbed. If it
+    // won't be focused, it's tried anyway.
+    if (carry && !next.focused && driver.focused() !== id) {
+      next.focused = true;
+      driver.focus(id);
+      waitFor(() => driver.focused() === id, CARRY_FOCUS_MS);
+      return;
+    }
+
+    run.queue = run.queue.filter((other) => other !== next);
+    run.started.add(id);
+    const frame = driver.getFrame(id);
+    const isFloating = to.space.floating.some(
+      ({ windowId }) => windowId === id,
+    );
+    this.startMove(id, to, {
+      ...(isFloating &&
+        frame && { frame: moveBetween(frame, from.frame, to.frame) }),
+      ...(carry && { carried: true }),
+      done: () => {
+        delay(CARRY_GAP_MS, () => {
+          this.nextCarry(run);
+        });
+      },
+    });
+  }
+
+  /** Takes a window out of the queue, for the pass to list where it is. */
+  private dequeue(run: CarryRun, id: number): void {
+    run.queue = run.queue.filter((other) => other.id !== id);
+    this.transits.delete(id);
+    this.relayout();
+  }
+
+  /**
+   * Shows the desktops that were showing before the run, and focuses the
+   * window that was focused. If that was carried, its display stays where it
+   * went, and it keeps focus.
+   */
+  private endCarries(run: CarryRun): void {
+    this.carryRun = undefined;
+    if (!this.readDesktops()) return;
+    const { focused } = run;
+    if (focused === null) {
+      for (const ref of run.showing.values()) this.activate(ref);
+      return;
+    }
+    const to = this.listedDesktop(focused);
+    const followed =
+      run.started.has(focused) && to && this.desktopOf(focused) === to
+        ? to
+        : undefined;
+    for (const [screen, ref] of run.showing) {
+      if (followed?.screen !== screen) this.activate(ref);
+    }
+    if (!followed && to) this.focusOnceShowing(to.ref, focused);
   }
 
   /** Puts a space back to its config. Its windows stay on it. */
@@ -1207,17 +1447,20 @@ export class Manager {
         claims.includes(claim),
       );
       if (!from || !to || from === to) continue;
-      if (!this.options.backend.canMoveWindowTo(to.ref)) {
+      const place = () => {
+        insertByClaim(to.space, id, claim, to.claims);
+      };
+      if (this.canMoveBetween(from.ref, to.ref)) {
+        this.sendWindow(win, from, to, place);
+      } else if (this.options.backend.carryWindow) {
+        this.queueCarry(id, to, place);
+      } else {
         this.options.log(
           `didn't send "${win.title}" (${win.appName}) to desktop ` +
             `${String(to.number)}: macOS can't move windows to a desktop ` +
             "that isn't showing",
         );
-        continue;
       }
-      this.sendWindow(win, from, to, () => {
-        insertByClaim(to.space, id, claim, to.claims);
-      });
     }
     this.newWindows.clear();
   }
@@ -1295,9 +1538,12 @@ export class Manager {
         if (win?.hidden || refs.length !== 1 || refs[0] === desktop.ref) {
           continue;
         }
-        // If it can't be moved back, the pass lists it where it is.
-        if (!backend.canMoveWindowTo(desktop.ref)) continue;
-        this.startMove(id, desktop, {});
+        if (this.canMoveBetween(refs[0], desktop.ref)) {
+          this.startMove(id, desktop, {});
+        } else if (backend.carryWindow) {
+          this.queueCarry(id, desktop);
+        }
+        // Otherwise the pass lists it where it is.
       }
     }
   }

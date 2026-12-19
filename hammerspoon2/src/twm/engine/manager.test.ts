@@ -2503,17 +2503,153 @@ describe("across spaces", () => {
       expect(backend.moves).toEqual([]);
     });
 
-    it("stay on native Spaces if that desktop is hidden, and say so", () => {
-      backend.onlyToShowing = true;
-      openClaimed(3, "elsewhere");
-      runPasses();
-      expect(backend.moves).toEqual([]);
-      expect(backend.carries).toEqual([]);
-      expect(listed("d1")).toEqual([1, 3, 2]);
-      expect(logs).toEqual([
-        "didn't send \"Window\" (App) to desktop 1: macOS can't move " +
-          "windows to a desktop that isn't showing",
-      ]);
+    describe("on native Spaces, to a hidden desktop", () => {
+      const showing = () => backend.connected[0].showing;
+
+      beforeEach(() => {
+        backend.onlyToShowing = true;
+      });
+
+      /** Lets the window that the queue focused become focused, and carries on. */
+      function focusLands(id: number): void {
+        expect(focusCalls().at(-1)).toBe(id);
+        driver.focusedId = id;
+        wait();
+      }
+
+      it("are carried there, and the desktop that was showing comes back", async () => {
+        openClaimed(3, "elsewhere");
+        runPasses();
+        expect(backend.carries).toEqual([]);
+        expect(listed("d0")).toEqual([3]);
+        expect(listed("d1")).toEqual([1, 2]);
+
+        // It's focused first, so that it's in front to be grabbed.
+        wait();
+        expect(backend.carries).toEqual([]);
+        focusLands(3);
+        expect(backend.carries).toEqual([{ id: 3, to: "d0" }]);
+        expect(backend.moves).toEqual([]);
+        await finish(3);
+        expect(showing()).toBe("d0");
+
+        wait();
+        expect(showing()).toBe("d1");
+        runPasses();
+        wait();
+        expect(focusCalls().at(-1)).toBe(1);
+        expect(listed("d0")).toEqual([3]);
+        expect(logs).toEqual([]);
+      });
+
+      it("are followed if they're focused", async () => {
+        openClaimed(3, "elsewhere");
+        driver.focusedId = 3;
+        manager.focusWindow(3);
+        runPasses();
+        wait();
+        await finish(3);
+        expect(focusCalls()).toEqual([3]);
+
+        wait();
+        runPasses();
+        wait();
+        expect(showing()).toBe("d0");
+        expect(backend.activations).toEqual([]);
+        expect(focusCalls()).toEqual([3]);
+      });
+
+      it("are carried one at a time, showing their own desktop first if it's hidden", async () => {
+        openClaimed(3, "elsewhere");
+        openClaimed(4, "first", "d2");
+        runPasses();
+        expect(listed("d1")).toEqual([4, 1, 2]);
+
+        wait();
+        focusLands(3);
+        expect(backend.carries).toEqual([{ id: 3, to: "d0" }]);
+        await finish(3);
+
+        wait();
+        expect(backend.activations).toEqual(["d2"]);
+        expect(backend.carries).toHaveLength(1);
+        wait();
+        focusLands(4);
+        expect(backend.carries).toEqual([
+          { id: 3, to: "d0" },
+          { id: 4, to: "d1" },
+        ]);
+        await finish(4);
+
+        wait();
+        expect(showing()).toBe("d1");
+        expect(backend.activations).toEqual(["d2"]);
+        expect(listed("d0")).toEqual([3]);
+        expect(listed("d1")).toEqual([4, 1, 2]);
+      });
+
+      it("wait until the mouse button is up", () => {
+        openClaimed(3, "elsewhere");
+        runPasses();
+        manager.mouseDown({ x: 10, y: 10 });
+        wait();
+        expect(backend.carries).toEqual([]);
+
+        manager.mouseUp({ x: 10, y: 10 });
+        wait();
+        wait();
+        focusLands(3);
+        expect(backend.carries).toEqual([{ id: 3, to: "d0" }]);
+      });
+
+      it("are carried anyway if they won't be focused", () => {
+        openClaimed(3, "elsewhere");
+        runPasses();
+        wait();
+        expect(focusCalls()).toEqual([3]);
+        time += 1001;
+        wait();
+        expect(backend.carries).toEqual([{ id: 3, to: "d0" }]);
+      });
+
+      it("stay where they are if they can't be carried, and say so", async () => {
+        openClaimed(3, "elsewhere");
+        runPasses();
+        wait();
+        focusLands(3);
+        backend.failMove(3);
+        await flush();
+        runPasses();
+        expect(listed("d0")).toEqual([]);
+        expect(listed("d1")).toContain(3);
+        expect(logs).toHaveLength(1);
+
+        wait();
+        runPasses();
+        wait();
+        expect(focusCalls().at(-1)).toBe(1);
+      });
+
+      it("hold off moving the focused window to a space until they're done", () => {
+        openClaimed(3, "elsewhere");
+        runPasses();
+        backend.focusedRef = "d1";
+        manager.run("move-to-space-3");
+        runPasses();
+        expect(backend.carries).toEqual([]);
+        expect(backend.moves).toEqual([]);
+      });
+
+      it("aren't carried if they close first", () => {
+        openClaimed(3, "elsewhere");
+        runPasses();
+        driver.remove(3);
+        backend.removeWindow(3);
+        manager.removeWindow(3);
+        runPasses();
+        wait();
+        expect(backend.carries).toEqual([]);
+      });
     });
 
     describe("focus", () => {
@@ -2687,7 +2823,7 @@ describe("across spaces", () => {
       expect(listed("d1")).toEqual([2, 1]);
     });
 
-    it("leaves windows on native Spaces if their desktop is hidden", async () => {
+    it("carries windows back on native Spaces if their desktop is hidden", async () => {
       backend.onlyToShowing = true;
       unplug();
       await changeDisplays();
@@ -2695,8 +2831,30 @@ describe("across spaces", () => {
       show("e1", "DESK");
       await changeDisplays();
       expect(backend.moves).toEqual([]);
-      expect(listed("e0")).toEqual([]);
-      expect([...listed("d0")].sort()).toEqual([3, 4]);
+      expect(listed("e0")).toEqual([3, 4]);
+
+      // They're on the laptop's hidden first desktop, so that shows first.
+      wait();
+      expect(backend.activations).toEqual(["d0"]);
+      wait();
+      // Focused first, so that it's in front to be grabbed.
+      driver.focusedId = 3;
+      wait();
+      expect(backend.carries).toEqual([{ id: 3, to: "e0" }]);
+      await finish(3);
+      // It's showing now, so the other can be moved without a switch.
+      wait();
+      expect(backend.moves).toEqual([{ id: 4, to: "e0" }]);
+      await finish(4);
+
+      wait();
+      expect(backend.activations).toEqual(["d0", "d1", "e1"]);
+      expect(backend.connected.map(({ showing }) => showing)).toEqual([
+        "d1",
+        "e1",
+      ]);
+      expect(listed("e0")).toEqual([3, 4]);
+      expect(logs).toEqual([]);
     });
 
     it("doesn't move windows that macOS has already moved back", async () => {
