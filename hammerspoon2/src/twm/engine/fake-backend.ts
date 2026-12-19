@@ -31,8 +31,8 @@ export class FakeBackend implements SpaceBackend {
   onlyToShowing = false;
   /** Every call to `activate`, oldest first. */
   activations: SpaceRef[] = [];
-  /** If set, `ensureSpaces` fails with it. */
-  ensureError: Error | null = null;
+  /** If set, `fitSpaces` fails with it. */
+  fitError: Error | null = null;
   private readonly windows = new Map<number, SpaceRef[]>();
   private pending: PendingMove[] = [];
 
@@ -108,15 +108,30 @@ export class FakeBackend implements SpaceBackend {
     return [...(this.windows.get(id) ?? [])];
   }
 
-  /** New desktops' refs are the screen's UUID and their position, from 1. */
-  ensureSpaces(screenUuid: string, count: number): Promise<void> {
+  /**
+   * New desktops' refs are the screen's UUID and their position, from 1.
+   * Removing the showing desktop shows the last one kept, and a removed
+   * desktop's windows go there too.
+   */
+  fitSpaces(screenUuid: string, count: number): Promise<void> {
     const screen = this.connected.find(({ uuid }) => uuid === screenUuid);
     if (!screen) return Promise.reject(new Error(`No screen ${screenUuid}`));
-    if (this.ensureError) return Promise.reject(this.ensureError);
+    if (this.fitError) return Promise.reject(this.fitError);
 
+    const wanted = Math.max(1, count);
     const { desktops } = screen;
-    while (desktops.length < count) {
+    while (desktops.length < wanted) {
       desktops.push(`${screenUuid}-${String(desktops.length + 1)}`);
+    }
+    const removed = desktops.splice(wanted);
+    const kept = desktops[wanted - 1];
+    if (screen.showing !== null && removed.includes(screen.showing)) {
+      screen.showing = kept;
+    }
+    for (const [id, refs] of this.windows) {
+      if (!refs.some((ref) => removed.includes(ref))) continue;
+      const left = refs.filter((ref) => !removed.includes(ref));
+      this.windows.set(id, left.length > 0 ? left : [kept]);
     }
     return Promise.resolve();
   }

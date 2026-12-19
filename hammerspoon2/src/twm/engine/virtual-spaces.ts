@@ -89,8 +89,6 @@ export class VirtualSpaces implements SpaceBackend, Parking {
    * not its first.
    */
   private showingOn = new Map<string, Map<string, number>>();
-  /** Spaces added with `ensureSpaces`, on top of the config's. */
-  private readonly ensured = new Map<string, number>();
   /** Where each parked window was before it was parked. */
   private readonly frames = new Map<number, Rect>();
   /** Windows that wouldn't park, so were minimized instead. */
@@ -177,19 +175,6 @@ export class VirtualSpaces implements SpaceBackend, Parking {
     const display = frame && displayOf(frame, displays);
     if (!display) return [];
     return [this.assign(id, virtualRef(display.uuid, display.showing))];
-  }
-
-  /** Adds spaces to a display until it has at least `count`. */
-  ensureSpaces(screenUuid: string, count: number): Promise<void> {
-    const displays = this.displays();
-    if (!displays.some(({ uuid }) => uuid === screenUuid)) {
-      return Promise.reject(new Error(`No screen ${screenUuid}`));
-    }
-    this.ensured.set(
-      screenUuid,
-      Math.max(count, this.ensured.get(screenUuid) ?? 0),
-    );
-    return Promise.resolve();
   }
 
   /**
@@ -378,7 +363,7 @@ export class VirtualSpaces implements SpaceBackend, Parking {
     return order.flatMap(({ uuid, spaces }) => {
       const screen = real.find((s) => s.uuid === uuid);
       if (!screen) return [];
-      const count = Math.max(1, spaces, this.ensured.get(uuid) ?? 0);
+      const count = Math.max(1, spaces);
       const showing = Math.min(showingOn?.get(uuid) ?? 1, count);
       return [{ ...screen, count, showing }];
     });

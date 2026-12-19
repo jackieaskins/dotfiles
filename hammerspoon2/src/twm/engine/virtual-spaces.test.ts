@@ -126,29 +126,6 @@ describe("screens", () => {
   });
 });
 
-describe("ensureSpaces", () => {
-  it("adds spaces to a display, and never removes them", async () => {
-    await backend.ensureSpaces("LEFT", 4);
-    await backend.ensureSpaces("LEFT", 3);
-    expect(backend.screens()[0].desktops.map(({ ref }) => ref)).toEqual([
-      "LEFT:1",
-      "LEFT:2",
-      "LEFT:3",
-      "LEFT:4",
-    ]);
-    expect(backend.screens()[1].desktops).toHaveLength(2);
-  });
-
-  it("keeps the config's count if that's more", async () => {
-    await backend.ensureSpaces("LEFT", 1);
-    expect(backend.screens()[0].desktops).toHaveLength(2);
-  });
-
-  it("rejects an unknown display", async () => {
-    await expect(backend.ensureSpaces("GONE", 2)).rejects.toThrow("GONE");
-  });
-});
-
 describe("desktopsOfWindow", () => {
   it("puts a new window on the space showing on the display with most of it", () => {
     open(1, ON_LEFT);

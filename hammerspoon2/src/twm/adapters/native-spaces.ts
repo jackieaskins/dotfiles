@@ -71,18 +71,32 @@ export class NativeSpaces implements SpaceBackend {
       .filter((ref) => ref !== null);
   }
 
-  async ensureSpaces(screenUuid: string, count: number): Promise<void> {
+  /**
+   * Adds desktops at the end, or removes the last ones. macOS won't remove the
+   * showing desktop, so if that's one of them, it shows the last one kept
+   * first, with the shortcut so that Mission Control only opens once. macOS moves the removed desktops' windows to another desktop of the
+   * display.
+   */
+  async fitSpaces(screenUuid: string, count: number): Promise<void> {
     const screen = hs.screen.all().find(({ uuid }) => uuid === screenUuid);
     if (!screen) throw new Error(`no display ${screenUuid}`);
 
+    const wanted = Math.max(1, count);
     const desktops = screen.spaces.filter(({ type }) => type === "desktop");
-    const missing = count - desktops.length;
-    if (missing <= 0) return;
+    const missing = wanted - desktops.length;
+    const extra = desktops.slice(wanted);
+    if (missing <= 0 && extra.length === 0) return;
+
+    // With extras, there are more than `wanted`, so the last one kept exists.
+    if (extra.some(({ isCurrent }) => isCurrent)) {
+      await this.switchTo(desktops[wanted - 1]);
+    }
 
     // Holding Mission Control open is faster, and avoids a flash for each one.
     try {
       await hs.screen.openMissionControl();
       for (let added = 0; added < missing; added++) await screen.addSpace();
+      for (const space of extra) await space.remove();
     } finally {
       await hs.screen.closeMissionControl();
     }
@@ -187,6 +201,20 @@ export class NativeSpaces implements SpaceBackend {
     hs.timer.doAfter(SWITCH_FALLBACK_S, () => {
       if (findDesktop(ref)?.isCurrent === false) gotoDesktop(ref);
     });
+  }
+
+  /**
+   * Shows a desktop with its "Switch to Desktop N" shortcut, and resolves once
+   * it's showing. If the shortcut can't be posted or doesn't switch in time,
+   * clicks the desktop in Mission Control instead.
+   */
+  private async switchTo(space: HSSpace): Promise<void> {
+    const number = space.desktopNumber;
+    if (number !== null && number <= 9 && hs.permissions.checkEventPosting()) {
+      hs.eventtap.keyStroke(this.switchMods, String(number));
+      if (await waitFor(() => space.isCurrent, CARRY_SWITCH_MS)) return;
+    }
+    await space.goto();
   }
 
   /**

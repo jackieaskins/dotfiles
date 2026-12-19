@@ -64,7 +64,7 @@ let alerts: string[];
 let reported: string[];
 /** Every window, least recently focused first. */
 let focusOrder: number[];
-let createDesktops: () => Promise<void>;
+let fitDesktops: () => Promise<void>;
 /** Open windows that the window filter has lost. */
 let lost: Set<number>;
 
@@ -83,7 +83,7 @@ function start(desktopIndex: number): void {
   alerts = [];
   reported = [];
   focusOrder = [];
-  createDesktops = () => Promise.resolve();
+  fitDesktops = () => Promise.resolve();
   lost = new Set();
   createManager();
 }
@@ -106,7 +106,7 @@ function createManager(options: Partial<ManagerOptions> = {}): void {
     layoutCycle: ["main-stack", "grid", "stack"],
     windows: () => driver.ids().filter((id) => !lost.has(id)),
     focusOrder: () => focusOrder,
-    createDesktops: () => createDesktops(),
+    fitDesktops: () => fitDesktops(),
     schedule: (pass) => passes.push(pass),
     delay: (_, callback) => delayed.push(callback),
     now: () => time,
@@ -2925,9 +2925,9 @@ describe("across spaces", () => {
         expect(before()).toBe(spaces);
       });
 
-      it("starts over if they change while desktops are created", async () => {
+      it("starts over if they change while desktops are fitted", async () => {
         let created: () => void = () => undefined;
-        createDesktops = () =>
+        fitDesktops = () =>
           new Promise((resolve) => {
             created = resolve;
           });
@@ -2944,11 +2944,11 @@ describe("across spaces", () => {
         expect(manager.state.displays).toBe("LAPTOP");
       });
 
-      it("carries on if desktops can't be created", async () => {
-        createDesktops = () => Promise.reject(new Error("Nope"));
+      it("carries on if desktops can't be fitted", async () => {
+        fitDesktops = () => Promise.reject(new Error("Nope"));
         unplug();
         await changeDisplays();
-        expect(logs).toEqual(["couldn't create desktops: Error: Nope"]);
+        expect(logs).toEqual(["couldn't fit desktops: Error: Nope"]);
         expect(listed("d1")).toEqual([1, 2]);
       });
 
@@ -3123,20 +3123,20 @@ describe("locking the screen", () => {
     expect(driver.calls.map(({ id }) => id)).toEqual([1]);
   });
 
-  it("only creates desktops if the displays have changed", async () => {
-    let created = 0;
-    createDesktops = () => {
-      created++;
+  it("only fits desktops if the displays have changed", async () => {
+    let fitted = 0;
+    fitDesktops = () => {
+      fitted++;
       return Promise.resolve();
     };
     lock();
     await unlock();
-    expect(created).toBe(0);
+    expect(fitted).toBe(0);
 
     lock();
     backend.addScreen("WIDE", ["w0"]);
     await unlock();
-    expect(created).toBe(1);
+    expect(fitted).toBe(1);
   });
 });
 

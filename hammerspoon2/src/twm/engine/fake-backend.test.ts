@@ -37,7 +37,7 @@ describe("FakeBackend", () => {
   });
 
   it("adds missing desktops, which renumbers later ones", async () => {
-    await backend.ensureSpaces("LAPTOP", 4);
+    await backend.fitSpaces("LAPTOP", 4);
     const [laptop, desk] = backend.screens();
     expect(laptop.desktops.map(({ ref }) => ref)).toEqual([
       "a",
@@ -48,15 +48,28 @@ describe("FakeBackend", () => {
     expect(desk.desktops).toEqual([{ ref: "c", number: 5 }]);
   });
 
-  it("leaves extra desktops alone", async () => {
-    await backend.ensureSpaces("LAPTOP", 1);
-    expect(backend.screens()[0].desktops).toHaveLength(2);
+  it("removes the last desktops, moving their windows to the last one kept", async () => {
+    backend.connected[0].showing = "b";
+    backend.putWindow(1, "b");
+    backend.putWindow(2, "a", "b");
+    await backend.fitSpaces("LAPTOP", 1);
+    const [laptop, desk] = backend.screens();
+    expect(laptop.desktops).toEqual([{ ref: "a", number: 1 }]);
+    expect(laptop.showing).toBe("a");
+    expect(desk.desktops).toEqual([{ ref: "c", number: 2 }]);
+    expect(backend.desktopsOfWindow(1)).toEqual(["a"]);
+    expect(backend.desktopsOfWindow(2)).toEqual(["a"]);
   });
 
-  it("can fail to add desktops", async () => {
-    await expect(backend.ensureSpaces("OTHER", 1)).rejects.toThrow("OTHER");
-    backend.ensureError = new Error("Nope");
-    await expect(backend.ensureSpaces("LAPTOP", 3)).rejects.toThrow("Nope");
+  it("keeps at least one desktop", async () => {
+    await backend.fitSpaces("LAPTOP", 0);
+    expect(backend.screens()[0].desktops).toHaveLength(1);
+  });
+
+  it("can fail to fit desktops", async () => {
+    await expect(backend.fitSpaces("OTHER", 1)).rejects.toThrow("OTHER");
+    backend.fitError = new Error("Nope");
+    await expect(backend.fitSpaces("LAPTOP", 3)).rejects.toThrow("Nope");
     expect(backend.screens()[0].desktops).toHaveLength(2);
   });
 

@@ -40,8 +40,12 @@ export interface SpaceBackend {
    * a fullscreen one, or one that doesn't exist, is on none.
    */
   desktopsOfWindow(id: number): SpaceRef[];
-  /** Adds desktops to a screen until it has at least `count`. */
-  ensureSpaces(screenUuid: string, count: number): Promise<void>;
+  /**
+   * Adds or removes desktops at the end of a screen until it has `count` (at
+   * least one). Windows on removed desktops go to the screen's others. Native
+   * only: virtual spaces always number what the config says.
+   */
+  fitSpaces?(screenUuid: string, count: number): Promise<void>;
   /**
    * Moves a window to a desktop without changing what any display shows.
    * Resolves once the window is there, or rejects if it can't be moved.

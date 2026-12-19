@@ -129,8 +129,11 @@ export interface ManagerOptions {
   windows: () => number[];
   /** The same, least recently focused first. */
   focusOrder: () => number[];
-  /** Creates any desktops that the connected displays are missing. */
-  createDesktops: () => Promise<void>;
+  /**
+   * Gives the connected displays as many desktops as the config has spaces
+   * for, adding or removing some.
+   */
+  fitDesktops: () => Promise<void>;
   /** Calls `pass` a moment later. */
   schedule: (pass: () => void) => void;
   /** Waits before a call, in milliseconds. */
@@ -1232,14 +1235,14 @@ export class Manager {
 
   /** Carries on with the displays that are now connected. */
   private async thaw(token: symbol): Promise<void> {
-    const { applier, backend, createDesktops, log } = this.options;
-    // Not if they're the same, or unlocking the screen would bring back desktops
-    // that the user has removed.
+    const { applier, backend, fitDesktops, log } = this.options;
+    // Not if they're the same, or unlocking the screen would undo desktops
+    // that the user has added or removed.
     if (this.haveDisplaysChanged()) {
       try {
-        await createDesktops();
+        await fitDesktops();
       } catch (error) {
-        log(`couldn't create desktops: ${String(error)}`);
+        log(`couldn't fit desktops: ${String(error)}`);
       }
     }
     if (this.frozen !== token) return; // They've changed again.

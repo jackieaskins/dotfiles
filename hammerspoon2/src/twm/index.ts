@@ -10,7 +10,7 @@ import { isScreenLocked, readSession } from "./adapters/session";
 import { loadSaved, save } from "./adapters/store";
 import { HsWindowDriver } from "./adapters/window-driver";
 import { resolveBackend, virtualScreens } from "./config/backend";
-import { createMissingDesktops } from "./config/desktops";
+import { fitDesktops } from "./config/desktops";
 import { fingerprint } from "./config/fingerprint";
 import { resolveKeybinds, resolveSwitchDesktopMods } from "./config/keybinds";
 import {
@@ -137,12 +137,11 @@ async function start(
       );
     }
     backend = virtual;
-    // Its spaces come from the config, so there are none to create.
-    logScreens(config, backend.screens());
   } else {
     backend = new NativeSpaces(resolveSwitchDesktopMods(config), driver);
-    await createDesktops(config, backend);
   }
+  // Virtual spaces come from the config, so they already fit.
+  await fitAndLogDesktops(config, backend);
 
   // Last, so that it's unlikely to change before `run` listens for that.
   const locked = await readLocked();
@@ -219,12 +218,12 @@ function readLocked(): Promise<boolean> {
   });
 }
 
-/** Creates any missing desktops, and logs the ones there are. */
-async function createDesktops(
+/** Adds or removes desktops to fit the config, and logs the ones there are. */
+async function fitAndLogDesktops(
   config: TwmConfig,
   backend: SpaceBackend,
 ): Promise<void> {
-  await createMissingDesktops(config, backend, log);
+  await fitDesktops(config, backend, log);
   logScreens(config, backend.screens());
 }
 
@@ -289,8 +288,7 @@ function run({
     windows: () => filter.windows("created").map(({ id }) => id),
     // Already least recently focused first.
     focusOrder: () => filter.windows("focused").map(({ id }) => id),
-    createDesktops: () =>
-      virtual ? Promise.resolve() : createDesktops(config, backend),
+    fitDesktops: () => fitAndLogDesktops(config, backend),
     schedule: (pass) => {
       delay(PASS_DELAY_MS, pass);
     },
