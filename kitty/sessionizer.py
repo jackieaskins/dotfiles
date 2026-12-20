@@ -86,6 +86,7 @@ def get_fzf_choice(sessions):
             "--no-preview",
             "--no-sort",
             "--list-border=none",
+            "--margin=0,1",
         ],
         input=get_fzf_input(sessions),
         text=True,
