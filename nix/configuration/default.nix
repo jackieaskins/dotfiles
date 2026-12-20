@@ -78,8 +78,6 @@
       upgrade = true;
     };
 
-    brews = [ "node" ];
-
     casks = [
       "claude-code"
       "firefox"
