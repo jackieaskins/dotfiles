@@ -20,6 +20,7 @@
   "lua_ls": { "pkgs": ["lua-language-server"] },
   "nil_ls": { "pkgs": ["nil"] },
   "nixd": { "pkgs": ["nixd"] },
+  "oxlint": { "pkgs": ["oxlint"] },
   "pyright": { "pkgs": ["pyright"] },
   "ruby_lsp": { "pkgs": ["ruby-lsp"] },
   "sourcekit": {},

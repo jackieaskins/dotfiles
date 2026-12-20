@@ -1,6 +1,18 @@
 {
-  "biome": {
-    "required_files": ["./biome.json", "./biome.jsonc"],
+  "black": {
+    "pkgs": ["black"],
+    "filetypes": ["python"]
+  },
+  "format-queries": {
+    "filetypes": ["query"]
+  },
+  "nixfmt": {
+    "pkgs": ["nixfmt"],
+    "filetypes": ["nix"]
+  },
+  "oxfmt": {
+    "pkgs": ["oxfmt"],
+    "required_files": ["./node_modules/.bin/oxfmt"],
     "filetypes": [
       "css",
       "graphql",
@@ -14,19 +26,9 @@
       "scss",
       "svelte",
       "typescript",
-      "typescriptreact"
+      "typescriptreact",
+      "yaml"
     ]
-  },
-  "black": {
-    "pkgs": ["black"],
-    "filetypes": ["python"]
-  },
-  "format-queries": {
-    "filetypes": ["query"]
-  },
-  "nixfmt": {
-    "pkgs": ["nixfmt"],
-    "filetypes": ["nix"]
   },
   "prettierd": {
     "pkgs": ["prettierd"],
@@ -54,6 +56,7 @@
     "filetypes": ["lua"]
   },
   "swiftformat": {
+    "pkgs": ["swiftformat"],
     "filetypes": ["swift"]
   }
 }
