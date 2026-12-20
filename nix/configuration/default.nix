@@ -81,10 +81,12 @@
     casks = [
       "claude-code"
       "firefox"
+      "hammerspoon/tap/hammerspoon2"
       "karabiner-elements"
       "kitty@nightly"
       "sf-symbols"
       "vscodium"
+      "vorssaint"
     ];
   };
 
@@ -94,9 +96,7 @@
   };
 
   imports = [
-    ./hammerspoon2.nix
     ./nix-plist-manager.nix
     ./rocket.nix
-    ./vorssaint.nix
   ];
 }

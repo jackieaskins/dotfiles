@@ -1,4 +1,4 @@
-{ ... }:
+{ lib, ... }:
 {
   programs.nix-plist-manager = {
     enable = true;
@@ -36,7 +36,7 @@
               groupWindowsByApplication = true;
               shortcuts = {
                 applicationWindows = "-";
-                missionControl = "-";
+                missionControl = "⌃↑";
                 showDesktop = "-";
               };
             };
@@ -98,11 +98,19 @@
           keyboard = {
             keyRepeatRate = 2;
             delayUntilRepeat = 15;
+            # Set keyboard shortcuts here, not in nix-darwin's CustomUserPreferences,
+            # which replaces every shortcut on the Mac instead of merging.
             keyboardShortcuts = {
               inputSources = {
                 selectNextSourceInInputMenu = false;
                 selectThePreviousInputSource = false;
               };
+              # Switch to Desktop, used by Hammerspoon 2 TWM
+              missionControl = lib.listToAttrs (
+                map (n: lib.nameValuePair "switchToDesktop${toString n}" "⌃⌥⌘${toString n}") (lib.range 1 9)
+              );
+              # Frees ⌘ Space for Vorssaint
+              spotlight.showSpotlightSearch = false;
             };
             pressGlobeKeyTo = "Show Emoji & Symbols";
             textInput = {
